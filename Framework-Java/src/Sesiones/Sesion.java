@@ -42,7 +42,11 @@ public class Sesion implements Runnable{
 
 		String nombre = comunicador.Recibe();// solo lo lee
 		
-		//if null return
+		//ver validadores
+		
+		if ( nombre== null) {
+			return;
+			}
 		contexto.setAtributo("nombre", nombre);
 		comunicador.Envia("Ingresar ruta: este formato recurso=auto!accion=alta!parametros=154fgd/parametros=120");
 
@@ -54,7 +58,13 @@ public class Sesion implements Runnable{
 				comunicador.Envia("Ingrese mensaje");
 				String mensajeIngresado = comunicador.Recibe();// solo lo lee
 				
-				//if null return
+				//ver validadores
+
+				if (mensajeIngresado == null) {
+					return;
+					}
+				
+				
 				if (mensajeIngresado.equalsIgnoreCase("salir")) {
 					contexto.limpiarContexto();
 					comunicador.Envia("Sesion cerrada.");

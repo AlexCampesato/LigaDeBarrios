@@ -40,7 +40,7 @@ public Sesion build() {
 	//cada recurso se enlaza con la factory
 	for (String recurso : factories.keySet()) {
 		
-		//controlador es abstracta y la factory tiene metodo crear que revuelve 
+		//controlador es abstracta y la factory tiene metodo crear que devuelve 
 		//controlador por el supplier 
 		//usa factory del recurso de esa vuelta, crea y cada recurso registra su controlador
 		 Controlador controlador = factories.get(recurso).crear();

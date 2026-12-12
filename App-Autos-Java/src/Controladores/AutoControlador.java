@@ -1,5 +1,5 @@
 package Controladores;
-
+import Servicios.ServiceLocator;
 import Controladores.Controlador;
 import Modelos.Auto;
 import Contenedores.ContenedorAutos;
@@ -10,9 +10,9 @@ public class AutoControlador extends Controlador {
 
 	private ContenedorAutos contenedor;
 
-	public AutoControlador(ContenedorAutos contenedor) {
-		super();
-		this.contenedor = contenedor;
+	public AutoControlador(ServiceLocator sl) {
+		super(sl);
+		this.contenedor = (ContenedorAutos) getServiceLocator().obtener("autos"); 
 	}
 
 	public String ProcesarMensaje(Mensaje mensajee, Contexto contextoSesion) {
@@ -39,6 +39,7 @@ public class AutoControlador extends Controlador {
 		}
 		case "mostrar": {
 			contenedor.Mostrar();
+			//listado completo?
 			return "Listado completo";
 		}
 		default:
