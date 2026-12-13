@@ -2,71 +2,45 @@ package Parser;
 
 public class MensajeParser {
 
-	//recurso//accion//parametros
-	// recurso=modelo!accion=metodo!parametro=x/parametro2= x/parametro3=x
-	//ejemplo: recurso=auto!accion=alta!parametros=154fgd/parametros=120
-	
+	// Formato: recurso=modelo!accion=metodo!clave=valor/clave2=valor2
+	// Ejemplo: recurso=auto!accion=alta!patente=AB123CD/velocidad=120
+
 	public Mensaje parse(String mensaje) {
-	
-		String[] segmentos = mensaje.split("!");
-		
-		String recurso = segmentos[0].split("=")[1];
+
+		// Valida que el mensaje no venga vacio
+		if (mensaje == null || mensaje.trim().isEmpty()) {
+			throw new IllegalArgumentException("El mensaje no puede estar vacio.");
+		}
+
+		// Separa recurso, accion y parametros
+		String[] segmentos = mensaje.trim().split("!");
+
+		// Tiene que haber al menos recurso y accion
+		if (segmentos.length < 2) {
+			throw new IllegalArgumentException("Formato invalido. Use: recurso=x!accion=y!clave=valor/...");
+		}
+
+		// segmentos[0] = "recurso=modelo"
+		// split con limite 2: corta solo en el primer "="
+		String[] parteRecurso = segmentos[0].split("=", 2);
+		if (parteRecurso.length < 2 || !parteRecurso[0].trim().equalsIgnoreCase("recurso")) {
+			throw new IllegalArgumentException("Falta el segmento 'recurso=...' al inicio.");
+		}
+		String recurso = parteRecurso[1].trim();
 
 		// segmentos[1] = "accion=metodo"
-		String accion = segmentos[1].split("=")[1];
-		
+		String[] parteAccion = segmentos[1].split("=", 2);
+		if (parteAccion.length < 2 || !parteAccion[0].trim().equalsIgnoreCase("accion")) {
+			throw new IllegalArgumentException("Falta el segmento 'accion=...' en segundo lugar.");
+		}
+		String accion = parteAccion[1].trim();
+
+		// segmentos[2] = "clave=valor/clave2=valor2" (opcional)
 		String[] parametros = new String[0];
-		
-		if(segmentos.length > 2) {
+		if (segmentos.length > 2 && !segmentos[2].trim().isEmpty()) {
 			parametros = segmentos[2].split("/");
 		}
-		
+
 		return new Mensaje(recurso, accion, parametros);
-	//usar builder
-		//metodo build 
-/*		
-		private String tipo;
-
-
-		private List<Integer> parametros;
-
-		public OperacionBuilder() {
-		
-			
-			parametros = new ArrayList<Integer>();
-			
-		}
-
-
-		public OperacionBuilder setOperacion(String tipoOperacion) {
-			this.tipo = tipoOperacion;
-			return this;
-		}
-		
-		public OperacionBuilder addParametro(int parametro) {
-			this.parametros.add(parametro);
-			return this;
-		}
-		
-		Metodo build devuelve Objeto operacion , tiene una lista y debe convertir a array
-		
-		public Operacion build() {
-			int tam = parametros.size();
-			 int[] vectParametros = new int [tam];
-			 int i= 0;
-			 for (int parametrosPasar : this.parametros) {
-				 vectParametros [i] =parametrosPasar;
-				 i++;
-			 }
-			 
-			 return new Operacion (this.tipo, vectParametros);
-		
-		}
-	
-		
-	}*/
-
 	}
 }
-
-
