@@ -2,6 +2,9 @@ package Parser;
 
 public class Mensaje {
 
+	//rama alexis le pone private final 
+	
+	
 	private String recurso;
 	private String accion;
 	private String[] parametros;
@@ -12,27 +15,26 @@ public class Mensaje {
 		this.parametros = parametros;
 	}
 
+//	 public Mensaje(String recurso, String accion, String[] parametros) {
+//	        this.recurso = recurso != null ? recurso.trim().toLowerCase() : "";
+//	        this.accion = accion != null ? accion.trim().toLowerCase() : "";
+//	        this.parametros = parametros != null ? parametros : new String[0];
+//	    }
+
+
 	public String getRecurso() {
 		return recurso;
 	}
 
-	public void setRecurso(String recurso) {
-		this.recurso = recurso;
-	}
-
+	
 	public String getAccion() {
 		return accion;
 	}
-
-	public void setAccion(String accion) {
-		this.accion = accion;
-	}
-
+	
 	public String[] getParametros() {
 		return parametros;
 	}
 
-	public void setParametros(String[] parametros) {
-		this.parametros = parametros;
-	}
+	
 }
+
