@@ -56,19 +56,18 @@ public class Sesion implements Runnable{
 			try {
 				
 				comunicador.Envia("Ingrese mensaje");
-				String mensajeIngresado = comunicador.Recibe();// solo lo lee
-				
-				//ver validadores
+				String mensajeIngresado = comunicador.Recibe();   // una sola vez
 
 				if (mensajeIngresado == null) {
-					return;
-					}
-				
+   				 return ;   // el cliente se desconectó
+				}
+			
+				//ver validadores
 				
 				if (mensajeIngresado.equalsIgnoreCase("salir")) {
 					contexto.limpiarContexto();
 					comunicador.Envia("Sesion cerrada.");
-					break;
+					return; // salir del bucle y cerrar la sesión
 				}
 				Mensaje mensajeParseado = parser.parse(mensajeIngresado);//lo parsea
 

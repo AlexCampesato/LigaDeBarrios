@@ -34,6 +34,13 @@ public class ComunicadorSockets implements Comunicador{
 			return null;
 		}
 	}
+		public void cerrar() {
+		try {
+			so.close();
+		} catch (IOException e) {
+			System.out.println("Error al cerrar la conexion: " + e.getMessage());
+		}
+	}
 
 }
 
