@@ -9,13 +9,14 @@ public class Pregunta {
     private int aciertos;
     private int fallos;
     private String[] respuestasIncorrectas;
-    private double puntaje; 
+    private int puntaje; 
 	private int cuantasVecesSalio;
 	private boolean dificulad; //facil dificil 
 	private  String categoria;
 
 
-    public Pregunta(int id, String enunciado, String respuestaCorrecta, String creadaPor, String []respuestasIncorrectas) {
+    public Pregunta(int id, String enunciado, String respuestaCorrecta, String creadaPor, String []respuestasIncorrectas
+    		,String categoria, boolean dificulad ) {
     	 if(respuestasIncorrectas == null || respuestasIncorrectas.length != 3){
         	 throw new IllegalArgumentException("Se necesitan 3 respuestas incorrectas");
         }
@@ -29,27 +30,58 @@ public class Pregunta {
         	
         }  
     
+ // Suma un acierto o un fallo.
 
-    public void registrarRespuesta(boolean esCorrecta) {
-        // incrementar aciertos si esCorrecta == true, o fallos si es false
+    public synchronized void   registrarRespuesta(boolean esCorrecta) {
+    	  if (esCorrecta) {
+ 	        aciertos++;
+	    } else {
+  	        fallos++;
+  	    }
     }
 
-    public double getPorcentajeAcierto() {
+	// Porcentaje de aciertos sobre el total de veces que se respondió
+    //calculos de cantidad y porcentaje  con syncronicen para varias conexiones 
+    public synchronized  double getPorcentajeAcierto() {
         //  calcular (aciertos * 100.0) / total, cuidando división por 0 si total == 0
-        return 0;
+    	int total = aciertos + fallos;
+ 	    if (total == 0) {
+ 	        return 0;
+ 	    }
+ 	    return aciertos * 100.0 / total;
+        
     }
+
+
+	// Compara la respuesta del jugador con la correcta, sin importar mayúsculas ni espaciosñ
+	public boolean esCorrecta(String respuesta) {
+	    if (respuesta == null) {
+	        return false;
+	    }
+	    return respuestaCorrecta.equalsIgnoreCase(respuesta.trim());
+	}
+
+	
+	
+	public String[] getRespuestasIncorrectas() {
+	    return respuestasIncorrectas;
+	}
+
 
     public int getId() { return id; }
     public String getEnunciado() { return enunciado; }
     public String getRespuestaCorrecta() { return respuestaCorrecta; }
     public String getCreadaPor() { return creadaPor; }
-    public int getAciertos() { return aciertos; }
-    public int getFallos() { return fallos; }
-}
+    public synchronized int getAciertos() { return aciertos; }
+    public synchronized int getFallos() { return fallos; }
 
-
-
-
-
+    //String.format("%.1f", ...) muestra el porcentaje con decimal, 66.7% en lugar de 66.66666666666667%
+	@Override
+	public String toString() {
+		return "#" + id + " - " + enunciado
+				+ " (creada por " + creadaPor + ", "
+				+ String.format("%.1f", getPorcentajeAcierto()) + "% de acierto)";
+	}
 	//name -> run -> server socker -> cliente acept -> socket -> comunicador socket  ->
 
+}
