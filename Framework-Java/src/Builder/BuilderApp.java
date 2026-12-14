@@ -3,10 +3,12 @@ package Builder;
 import Controladores.Controlador;
 import Factory.ControladorFactory;
 import java.util.function.Supplier;
+
+import App.OchurusApp;
+
 import java.util.HashMap;
 import java.util.Map;
 import Parser.MensajeParser;
-import Framework.AppFramework;
 
 public class BuilderApp {
 
@@ -97,13 +99,13 @@ public BuilderApp setPuerto(int puerto) {
 
 	// private serian con serviceL Y FACTORY?
 
-	 public AppFramework build() {
+	 public OchurusApp build() {
     if (parser == null) {
         throw new IllegalStateException("Falta el parser");
     }
     if (factories.isEmpty()) {
         throw new IllegalStateException("Falta registrar al menos un controlador");
     }
-    return new AppFramework(Map.copyOf(factories), parser, consolaDefault, puerto);
+    return new OchurusApp(Map.copyOf(factories), parser, consolaDefault, puerto);
 	 }
 }

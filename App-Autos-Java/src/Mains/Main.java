@@ -1,11 +1,11 @@
 package Mains;
 import Builder.BuilderServiceLocator;
+import App.OchurusApp;
 import Builder.BuilderApp;
 import Contenedores.ContenedorAutos;
 import Controladores.AutoControlador;
 import Parser.MensajeParser;
 import Servicios.ServiceLocator;
-import Framework.AppFramework;
 
 public class Main {
      public static void main(String[] args) {
@@ -23,7 +23,7 @@ public class Main {
          
 		 //objeto Builderapp que va a guardar el registro de recursos y factories.
    
-    	AppFramework app = new BuilderApp()
+    	OchurusApp app = new BuilderApp()
         .controlador("auto", () -> new AutoControlador(serviceLocator))
         .setParser(new MensajeParser())
         .usarConsola()          // o .usarSockets().setPuerto(5000)
