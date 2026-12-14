@@ -5,6 +5,8 @@ import Factory.ControladorFactory;
 import java.util.function.Supplier;
 import java.util.HashMap;
 import java.util.Map;
+import Parser.MensajeParser;
+import Framework.AppFramework;
 
 public class BuilderApp {
 
@@ -14,7 +16,35 @@ public class BuilderApp {
 	private Map<String, ControladorFactory> factories = new HashMap<>();
 
 	//private ControladorFactory factory;
-	
+	// es el default 
+// DE ACA SE VA A LA CLASE MAIN Y SE HACE EL IF PARA SABER CUAL ESTA EN TRUE
+private boolean consolaDefault = true;
+private MensajeParser parser;
+private int puerto = 5000;   // valor por defecto
+
+public BuilderApp usarConsola() {
+    this.consolaDefault = true;
+    return this;
+}
+
+public BuilderApp usarSockets() {
+    this.consolaDefault = false;
+    return this;
+}
+public BuilderApp setParser(MensajeParser parser) {
+    this.parser = parser;
+    return this;
+}
+
+public BuilderApp setPuerto(int puerto) {
+    if (puerto < 1 || puerto > 65535) {
+        throw new IllegalArgumentException("Puerto invalido: " + puerto);
+    }
+    this.puerto = puerto;
+    return this;
+}
+
+
 	//recurso obtenido del mensaje parseado- indica quien hace la accion 
 	//Supplier para indicar que debera crearse cuando se llame al builderApp 
 	
@@ -53,9 +83,6 @@ public class BuilderApp {
 			factories.put(clave, new ControladorFactory(controladorSupplier));
 			return this;
 		}
-	
-
-
 	//devolver una copia de todas las factories 
 
 
@@ -69,4 +96,14 @@ public class BuilderApp {
 // Crear una instancia del controlador utilizando el Supplier
 
 	// private serian con serviceL Y FACTORY?
+
+	 public AppFramework build() {
+    if (parser == null) {
+        throw new IllegalStateException("Falta el parser");
+    }
+    if (factories.isEmpty()) {
+        throw new IllegalStateException("Falta registrar al menos un controlador");
+    }
+    return new AppFramework(Map.copyOf(factories), parser, consolaDefault, puerto);
+	 }
 }
