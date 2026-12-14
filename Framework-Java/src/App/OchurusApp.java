@@ -27,7 +27,7 @@ public class OchurusApp implements Runnable {
     @Override
     public void run() {
         if (consola) {
-            correrConsola();
+           correrConsola();
         } else {
             correrSockets();
         }
