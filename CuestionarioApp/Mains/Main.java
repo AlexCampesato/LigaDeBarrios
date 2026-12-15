@@ -1,3 +1,5 @@
+package Mains;
+
 import java.util.ArrayList;
 import App.OchurusApp;
 import Builder.BuilderApp;
@@ -6,8 +8,8 @@ import Builder.BuilderSesion;
 import Comunicadores.ComunicadorConsola;
 import Contenedores.ContenedorPreguntas;
 import Contenedores.ContenedorHistorial;
-import Controladores.AutoControlador;
 import Controladores.ControllerLocator;
+import Controladores.ControladorReportes;
 import Interfaces.Comunicador;
 import Parser.MensajeParser;
 import Servicios.ServiceLocator;
