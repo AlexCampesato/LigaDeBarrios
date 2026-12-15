@@ -7,9 +7,9 @@ import Controladores.AutoControlador;
 import Parser.MensajeParser;
 import Servicios.ServiceLocator;
 
-public class Main {
+public class MainAuto {
      public static void main(String[] args) {
-    	
+    	 
 		//builder services
     	
     	//builder.build; sesion.run();
