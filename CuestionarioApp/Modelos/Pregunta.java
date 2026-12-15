@@ -1,5 +1,7 @@
 package Modelos;
 
+import java.util.List;
+
 public class Pregunta {
 	
     private  int id;
@@ -12,14 +14,19 @@ public class Pregunta {
     private int puntaje; 
 	private int cuantasVecesSalio;
 	private boolean dificulad; //facil dificil 
+	private static List<String> CATEGORIAS = List.of("historia", "ciencia", "deporte", "geografia", "arte");
+
 	private  String categoria;
 
 
     public Pregunta(int id, String enunciado, String respuestaCorrecta, String creadaPor, String []respuestasIncorrectas
-    		,String categoria, boolean dificulad ) {
+    		,String categoria, boolean dificultad ) {
     	 if(respuestasIncorrectas == null || respuestasIncorrectas.length != 3){
         	 throw new IllegalArgumentException("Se necesitan 3 respuestas incorrectas");
         }
+    	 if (categoria == null || !CATEGORIAS.contains(categoria.trim().toLowerCase())) {
+     		throw new IllegalArgumentException("Categoria invalida. Use: " + CATEGORIAS);
+     	}
     	this.id = id;
         this.enunciado = enunciado;
         this.respuestaCorrecta = respuestaCorrecta;
@@ -27,8 +34,9 @@ public class Pregunta {
         this.aciertos = 0;
         this.fallos = 0;
        	this.respuestasIncorrectas= respuestasIncorrectas;      
-        	
-        }  
+    	this.categoria = categoria.trim().toLowerCase();
+    	this.dificulad= dificultad;
+    }  
     
  // Suma un acierto o un fallo.
 
@@ -40,6 +48,10 @@ public class Pregunta {
   	    }
     }
 
+	public static List<String> getCategorias() { return CATEGORIAS; }
+	public String getCategoria() { return categoria; }
+
+    
 	// Porcentaje de aciertos sobre el total de veces que se respondió
     //calculos de cantidad y porcentaje  con syncronicen para varias conexiones 
     public synchronized  double getPorcentajeAcierto() {
