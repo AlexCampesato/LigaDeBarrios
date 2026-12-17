@@ -13,3 +13,5 @@ C:\Users\Alexis\source\repos\aplicacionSockets\aplicacionSockets\obj\Debug\net10
 C:\Users\Alexis\source\repos\aplicacionSockets\aplicacionSockets\obj\Debug\net10.0-windows\aplicacionSockets.genruntimeconfig.cache
 C:\Users\Alexis\source\repos\aplicacionSockets\aplicacionSockets\obj\Debug\net10.0-windows\ref\aplicacionSockets.dll
 C:\Users\Alexis\source\repos\aplicacionSockets\aplicacionSockets\obj\Debug\net10.0-windows\aplicaci.C4B268E4.Up2Date
+C:\Users\Alexis\source\repos\aplicacionSockets\aplicacionSockets\obj\Debug\net10.0-windows\aplicacionSockets.Form1.resources
+C:\Users\Alexis\source\repos\aplicacionSockets\aplicacionSockets\obj\Debug\net10.0-windows\aplicacionSockets.csproj.GenerateResource.cache

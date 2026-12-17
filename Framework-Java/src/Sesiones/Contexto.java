@@ -42,11 +42,4 @@ public class Contexto {
 	}
 }
 
-//Explicar codigo
-//public int getInt(String clave, int porDefecto) {
-//    Object val = contextos.get(clave);
-//    return (val instanceof Integer) ? (Integer) val : porDefecto;
-//}
-
-  
     

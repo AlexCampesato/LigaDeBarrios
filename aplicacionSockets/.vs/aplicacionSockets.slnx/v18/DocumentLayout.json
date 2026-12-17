@@ -3,12 +3,12 @@
   "WorkspaceRootPath": "C:\\Users\\Alexis\\source\\repos\\aplicacionSockets\\",
   "Documents": [
     {
-      "AbsoluteMoniker": "D:0:0:{3D79AE8B-91FE-8701-A9A8-DABA93B8942E}|aplicacionSockets\\aplicacionSockets.csproj|c:\\users\\alexis\\source\\repos\\aplicacionsockets\\aplicacionsockets\\aplicacionsockets.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|",
-      "RelativeMoniker": "D:0:0:{3D79AE8B-91FE-8701-A9A8-DABA93B8942E}|aplicacionSockets\\aplicacionSockets.csproj|solutionrelative:aplicacionsockets\\aplicacionsockets.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|"
-    },
-    {
       "AbsoluteMoniker": "D:0:0:{3D79AE8B-91FE-8701-A9A8-DABA93B8942E}|aplicacionSockets\\aplicacionSockets.csproj|c:\\users\\alexis\\source\\repos\\aplicacionsockets\\aplicacionsockets\\form1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
       "RelativeMoniker": "D:0:0:{3D79AE8B-91FE-8701-A9A8-DABA93B8942E}|aplicacionSockets\\aplicacionSockets.csproj|solutionrelative:aplicacionsockets\\form1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{3D79AE8B-91FE-8701-A9A8-DABA93B8942E}|aplicacionSockets\\aplicacionSockets.csproj|c:\\users\\alexis\\source\\repos\\aplicacionsockets\\aplicacionsockets\\aplicacionsockets.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|",
+      "RelativeMoniker": "D:0:0:{3D79AE8B-91FE-8701-A9A8-DABA93B8942E}|aplicacionSockets\\aplicacionSockets.csproj|solutionrelative:aplicacionsockets\\aplicacionsockets.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|"
     },
     {
       "AbsoluteMoniker": "D:0:0:{F922E9AB-CC8F-476F-8BC8-C07D6DD65542}|aplicacionSockets\\aplicacionSockets.csproj|C:\\Users\\Alexis\\source\\repos\\aplicacionSockets\\aplicacionsockets\\form1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}|Form",
@@ -26,17 +26,17 @@
       "DocumentGroups": [
         {
           "DockedWidth": 200,
-          "SelectedChildIndex": 0,
+          "SelectedChildIndex": 2,
           "Children": [
             {
               "$type": "Document",
-              "DocumentIndex": 0,
+              "DocumentIndex": 1,
               "Title": "aplicacionSockets.csproj",
               "DocumentMoniker": "C:\\Users\\Alexis\\source\\repos\\aplicacionSockets\\aplicacionSockets\\aplicacionSockets.csproj",
               "RelativeDocumentMoniker": "aplicacionSockets\\aplicacionSockets.csproj",
               "ToolTip": "C:\\Users\\Alexis\\source\\repos\\aplicacionSockets\\aplicacionSockets\\aplicacionSockets.csproj",
               "RelativeToolTip": "aplicacionSockets\\aplicacionSockets.csproj",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAoAAAAKAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000758|",
               "WhenOpened": "2026-12-17T02:55:35.488Z",
               "EditorCaption": ""
@@ -55,13 +55,13 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 1,
+              "DocumentIndex": 0,
               "Title": "Form1.cs",
               "DocumentMoniker": "C:\\Users\\Alexis\\source\\repos\\aplicacionSockets\\aplicacionSockets\\Form1.cs",
               "RelativeDocumentMoniker": "aplicacionSockets\\Form1.cs",
               "ToolTip": "C:\\Users\\Alexis\\source\\repos\\aplicacionSockets\\aplicacionSockets\\Form1.cs",
               "RelativeToolTip": "aplicacionSockets\\Form1.cs",
-              "ViewState": "AgIAAEEAAAAAAAAAAAAowEoAAAAzAAAAAAAAAA==",
+              "ViewState": "AgIAAKEDAAAAAAAAAAAcwKkDAABEAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
               "WhenOpened": "2026-12-17T02:49:44.823Z",
               "EditorCaption": ""
