@@ -26,6 +26,7 @@ public class BuilderApp {
     private int colaEspera = 20;
     private int timeoutClienteMs = 300_000;
     private int backlog = 50;
+    private boolean requerirNombreInicial = true;
 
     public BuilderApp usarConsola() {
         this.consolaDefault = true;
@@ -93,6 +94,16 @@ public class BuilderApp {
         return this;
     }
 
+    public BuilderApp sinNombreInicial() {
+        this.requerirNombreInicial = false;
+        return this;
+    }
+
+    public BuilderApp setRequerirNombreInicial(boolean requerirNombreInicial) {
+        this.requerirNombreInicial = requerirNombreInicial;
+        return this;
+    }
+
     public BuilderApp controlador(String recurso, Supplier<Controlador> controladorSupplier) {
         if (recurso == null || recurso.isBlank()) {
             throw new IllegalArgumentException("El recurso no puede estar vacio.");
@@ -135,6 +146,7 @@ public class BuilderApp {
                 maxClientes,
                 colaEspera,
                 timeoutClienteMs,
-                backlog);
+                backlog,
+                requerirNombreInicial);
     }
 }

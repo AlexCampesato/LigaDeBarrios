@@ -7,6 +7,7 @@ import java.util.Locale;
 // Partida terminada de un jugador. Se guarda en el historial y la usan los reportes.
 public class Partida {
 
+    private final Integer usuarioId; // null para partidas historicas o sin cuenta asociada
     private final String nombreJugador;
     private final int cantRespondidas;
     private final int aciertos;
@@ -15,6 +16,11 @@ public class Partida {
     private final List<String> insignias;
 
     public Partida(String nombreJugador, String modo, int cantRespondidas, int aciertos,
+                   int puntajeTotal, List<String> insignias) {
+        this(null, nombreJugador, modo, cantRespondidas, aciertos, puntajeTotal, insignias);
+    }
+
+    public Partida(Integer usuarioId, String nombreJugador, String modo, int cantRespondidas, int aciertos,
                    int puntajeTotal, List<String> insignias) {
         if (nombreJugador == null || nombreJugador.trim().isEmpty()) {
             throw new IllegalArgumentException("El nombre del jugador no puede estar vacio.");
@@ -32,6 +38,7 @@ public class Partida {
             throw new IllegalArgumentException("El puntaje total no puede ser negativo.");
         }
 
+        this.usuarioId = usuarioId;
         this.nombreJugador = nombreJugador.trim();
         this.modo = modo.trim().toLowerCase(Locale.ROOT);
         this.cantRespondidas = cantRespondidas;
@@ -47,6 +54,10 @@ public class Partida {
             }
         }
         this.insignias = copiaInsignias;
+    }
+
+    public Integer getUsuarioId() {
+        return usuarioId;
     }
 
     public String getNombreJugador() {

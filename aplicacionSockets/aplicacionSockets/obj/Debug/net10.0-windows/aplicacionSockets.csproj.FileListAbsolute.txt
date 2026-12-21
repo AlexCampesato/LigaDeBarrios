@@ -32,3 +32,8 @@ C:\Users\Alexis\Downloads\app-AutosJava-main\app-AutosJava-main\aplicacionSocket
 C:\Users\Alexis\Downloads\app-AutosJava-main\app-AutosJava-main\aplicacionSockets\aplicacionSockets\obj\Debug\net10.0-windows\aplicacionSockets.pdb
 C:\Users\Alexis\Downloads\app-AutosJava-main\app-AutosJava-main\aplicacionSockets\aplicacionSockets\obj\Debug\net10.0-windows\aplicacionSockets.genruntimeconfig.cache
 C:\Users\Alexis\Downloads\app-AutosJava-main\app-AutosJava-main\aplicacionSockets\aplicacionSockets\obj\Debug\net10.0-windows\ref\aplicacionSockets.dll
+C:\Users\Alexis\.gemini\antigravity\brain\a4851c4b-3813-4a34-8686-4656b7404018\scratch\cs_build\aplicacionSockets.exe
+C:\Users\Alexis\.gemini\antigravity\brain\a4851c4b-3813-4a34-8686-4656b7404018\scratch\cs_build\aplicacionSockets.deps.json
+C:\Users\Alexis\.gemini\antigravity\brain\a4851c4b-3813-4a34-8686-4656b7404018\scratch\cs_build\aplicacionSockets.runtimeconfig.json
+C:\Users\Alexis\.gemini\antigravity\brain\a4851c4b-3813-4a34-8686-4656b7404018\scratch\cs_build\aplicacionSockets.dll
+C:\Users\Alexis\.gemini\antigravity\brain\a4851c4b-3813-4a34-8686-4656b7404018\scratch\cs_build\aplicacionSockets.pdb

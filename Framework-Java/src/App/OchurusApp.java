@@ -42,6 +42,7 @@ public class OchurusApp implements Runnable {
     private final int colaEspera;
     private final int timeoutClienteMs;
     private final int backlog;
+    private final boolean requerirNombreInicial;
 
     private volatile boolean ejecutando = true;
     private volatile ServerSocket servidorActivo;
@@ -70,6 +71,19 @@ public class OchurusApp implements Runnable {
                       int colaEspera,
                       int timeoutClienteMs,
                       int backlog) {
+        this(factories, parser, serializer, consola, puerto, maxClientes, colaEspera, timeoutClienteMs, backlog, true);
+    }
+
+    public OchurusApp(Map<String, ControladorFactory> factories,
+                      ProtocoloParser parser,
+                      ProtocoloSerializer serializer,
+                      boolean consola,
+                      int puerto,
+                      int maxClientes,
+                      int colaEspera,
+                      int timeoutClienteMs,
+                      int backlog,
+                      boolean requerirNombreInicial) {
         if (factories == null || factories.isEmpty()) {
             throw new IllegalArgumentException("Debe proveer al menos una factory de controlador.");
         }
@@ -104,6 +118,7 @@ public class OchurusApp implements Runnable {
         this.colaEspera = colaEspera;
         this.timeoutClienteMs = timeoutClienteMs;
         this.backlog = backlog;
+        this.requerirNombreInicial = requerirNombreInicial;
     }
 
     @Override
@@ -132,6 +147,7 @@ public class OchurusApp implements Runnable {
                 .setParser(parser)
                 .setSerializer(serializer)
                 .setFactories(factories)
+                .setRequerirNombreInicial(requerirNombreInicial)
                 .build();
         sesion.run();
     }
@@ -213,6 +229,7 @@ public class OchurusApp implements Runnable {
                     .setParser(parser)
                     .setSerializer(serializer)
                     .setFactories(factories)
+                    .setRequerirNombreInicial(requerirNombreInicial)
                     .build();
             sesion.run();
         } catch (Exception e) {

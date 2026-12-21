@@ -7,9 +7,11 @@ import java.util.Locale;
 
 import Modelos.Partida;
 import Modelos.Pregunta;
+import Modelos.SesionUsuario;
 import Parser.Mensaje;
 import Repositorios.RepositorioHistorial;
 import Repositorios.RepositorioPreguntas;
+import Seguridad.Autorizador;
 import Servicios.ServiceLocator;
 import Sesiones.Contexto;
 import validador.ValidadorException;
@@ -29,6 +31,9 @@ public class ControladorJuego extends Controlador {
     @Override
     @SuppressWarnings("unchecked")
     public String ProcesarMensaje(Mensaje mensajee, Contexto contexto) {
+        // Permite jugar a ADMIN, JUGADOR e INVITADO (pero requiere sesion activa)
+        SesionUsuario sesion = Autorizador.requerirSesion(contexto);
+
         switch (mensajee.getAccion()) {
             case "iniciar": {
                 String modo = "clasico";
@@ -55,8 +60,9 @@ public class ControladorJuego extends Controlador {
                 contexto.setAtributo("puntaje", 0);
                 contexto.setAtributo("insignias", new ArrayList<String>());
 
+                String avisoInvitado = sesion.esInvitado() ? " [Modo invitado: no guarda historial]" : "";
                 return prepararSiguientePregunta(seleccion.get(0), contexto,
-                        "Partida iniciada (modo " + modo + ").\n");
+                        "Partida iniciada (modo " + modo + ")." + avisoInvitado + "\n");
             }
             case "responder": {
                 Pregunta preguntaActual = (Pregunta) contexto.getAtributo("preguntaActual");
@@ -69,7 +75,7 @@ public class ControladorJuego extends Controlador {
 
                 if (preguntaActual == null || opciones == null || listaPreguntas == null
                         || insignias == null || modo == null || indiceObj == null || puntajeObj == null) {
-                    return "No hay partida activa. Escriba: recurso=juego!accion=iniciar";
+                    return "No hay partida activa. Inicie una partida para jugar.";
                 }
 
                 int indicePregunta = indiceObj;
@@ -103,7 +109,7 @@ public class ControladorJuego extends Controlador {
                 if (indicePregunta < listaPreguntas.size()) {
                     return prepararSiguientePregunta(listaPreguntas.get(indicePregunta), contexto, feedback);
                 } else {
-                    return feedback + finalizarPartida(contexto, modo, indicePregunta, puntaje, insignias);
+                    return feedback + finalizarPartida(contexto, sesion, modo, indicePregunta, puntaje, insignias);
                 }
             }
             case "terminar": {
@@ -118,7 +124,7 @@ public class ControladorJuego extends Controlador {
                     return "No hay juego activo.";
                 }
 
-                return finalizarPartida(contexto, modo, indiceObj, puntajeObj, insignias);
+                return finalizarPartida(contexto, sesion, modo, indiceObj, puntajeObj, insignias);
             }
             default:
                 return "Acción no reconocida. Opciones: iniciar, responder, terminar";
@@ -145,12 +151,28 @@ public class ControladorJuego extends Controlador {
         return sb.toString();
     }
 
-    private String finalizarPartida(Contexto contexto, String modo, int respondidas,
-                                    int aciertos, List<String> insignias) {
+    private String finalizarPartida(Contexto contexto, SesionUsuario sesion, String modo,
+                                    int respondidas, int aciertos, List<String> insignias) {
         Partida partida = new Partida(
-                contexto.getNombreCliente(), modo, respondidas, aciertos, aciertos * 10, insignias);
-        historial.registrarPartida(partida);
+                sesion.getUserId(),
+                sesion.getUsername(),
+                modo,
+                respondidas,
+                aciertos,
+                aciertos * 10,
+                insignias);
 
+        limpiarEstadoPartida(contexto);
+
+        // Las partidas de INVITADO no se persisten ni acumulan historial/insignias personales
+        if (sesion.esUsuarioRegistrado()) {
+            historial.registrarPartida(partida);
+            return "Juego terminado. " + partida.toString();
+        }
+        return "Juego terminado (modo invitado - partida no guardada). " + partida.toString();
+    }
+
+    private void limpiarEstadoPartida(Contexto contexto) {
         contexto.eliminarAtributo("modo");
         contexto.eliminarAtributo("listaPreguntas");
         contexto.eliminarAtributo("indicePregunta");
@@ -158,7 +180,5 @@ public class ControladorJuego extends Controlador {
         contexto.eliminarAtributo("insignias");
         contexto.eliminarAtributo("preguntaActual");
         contexto.eliminarAtributo("opciones");
-
-        return "Juego terminado. " + partida.toString();
     }
 }

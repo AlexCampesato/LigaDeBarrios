@@ -6,6 +6,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -18,6 +19,9 @@ namespace aplicacionSockets
             PropertyNameCaseInsensitive = true
         };
 
+        private static readonly Regex RegexPasswordJson = new("\"password\"\\s*:\\s*\"(?:\\\\.|[^\"\\\\])*\"", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex RegexPasswordTexto = new("(password=)([^/!\\s]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
         private sealed class RequestComando
         {
             [JsonPropertyName("recurso")]
@@ -29,12 +33,6 @@ namespace aplicacionSockets
             [JsonPropertyName("parametros")]
             [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
             public Dictionary<string, string>? Parametros { get; set; }
-        }
-
-        private sealed class RequestNombre
-        {
-            [JsonPropertyName("nombre")]
-            public string Nombre { get; set; } = "";
         }
 
         private sealed class RequestDesconexion
@@ -68,7 +66,10 @@ namespace aplicacionSockets
         private NetworkStream? stream;
         private StreamReader? reader;
         private bool conectado = false;
-        private bool nombreEnviado = false;
+
+        private string? usuarioActual;
+        private string? rolActual;
+        private string? tokenActual;
 
         private readonly Color bgVentana = Color.FromArgb(241, 245, 249);
         private readonly Color bgHeader = Color.FromArgb(15, 23, 42);
@@ -83,9 +84,20 @@ namespace aplicacionSockets
 
         private TextBox txtHost = null!;
         private TextBox txtPuerto = null!;
-        private TextBox txtNombre = null!;
         private Button btnConectar = null!;
+        private Button btnLogout = null!;
         private Label lblEstado = null!;
+
+        private Panel pnlAuth = null!;
+        private TextBox txtAuthUsuario = null!;
+        private TextBox txtAuthPassword = null!;
+        private TextBox txtNombreInvitado = null!;
+        private Label lblAuthEstado = null!;
+
+        private TabControl tabs = null!;
+        private TabPage tabJuego = null!;
+        private TabPage tabPreguntas = null!;
+        private TabPage tabReportes = null!;
 
         private Label lblModoActivo = null!;
         private Label lblFeedback = null!;
@@ -93,6 +105,7 @@ namespace aplicacionSockets
         private Label lblPregunta = null!;
         private readonly Button[] btnOpciones = new Button[4];
 
+        private TextBox txtIdPregunta = null!;
         private TextBox txtEnunciado = null!;
         private TextBox txtCorrecta = null!;
         private TextBox txtInc1 = null!;
@@ -102,6 +115,8 @@ namespace aplicacionSockets
         private CheckBox chkDificil = null!;
         private TextBox txtListadoPreguntas = null!;
 
+        private Button btnMejores = null!;
+        private Button btnPeores = null!;
         private TextBox txtResultadoReporte = null!;
 
         private TextBox txtConsola = null!;
@@ -117,8 +132,8 @@ namespace aplicacionSockets
         private void ArmarInterfaz()
         {
             this.Text = "Preguntalos · Cliente Desktop (Sockets TCP / NDJSON)";
-            this.Size = new Size(1000, 760);
-            this.MinimumSize = new Size(880, 680);
+            this.Size = new Size(1020, 780);
+            this.MinimumSize = new Size(900, 700);
             this.StartPosition = FormStartPosition.CenterScreen;
             this.BackColor = bgVentana;
             this.Font = new Font("Segoe UI", 9.5f);
@@ -134,7 +149,7 @@ namespace aplicacionSockets
             };
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 185f));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 180f));
 
             root.Controls.Add(CrearHeader(), 0, 0);
             root.Controls.Add(CrearCentro(), 0, 1);
@@ -193,21 +208,24 @@ namespace aplicacionSockets
                 Margin = new Padding(0)
             };
 
-            txtHost = new TextBox { Text = "127.0.0.1", Width = 115, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(4, 3, 14, 3) };
+            txtHost = new TextBox { Text = "127.0.0.1", Width = 120, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(4, 3, 14, 3) };
             txtPuerto = new TextBox { Text = "8080", Width = 65, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(4, 3, 14, 3) };
-            txtNombre = new TextBox { Text = "Alexis", Width = 170, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(4, 3, 16, 3) };
 
             btnConectar = CrearBoton("Conectar", colorPrimario, Color.White);
-            btnConectar.Margin = new Padding(0, 0, 0, 0);
+            btnConectar.Margin = new Padding(0, 0, 10, 0);
             btnConectar.Click += BtnConectar_Click;
+
+            btnLogout = CrearBoton("Cerrar sesión", colorAmbar, Color.White);
+            btnLogout.Margin = new Padding(0, 0, 0, 0);
+            btnLogout.Visible = false;
+            btnLogout.Click += async (s, e) => await EnviarComandoAsync("auth", "logout");
 
             filaConexion.Controls.Add(CrearLabelHeader("Host:"));
             filaConexion.Controls.Add(txtHost);
             filaConexion.Controls.Add(CrearLabelHeader("Puerto:"));
             filaConexion.Controls.Add(txtPuerto);
-            filaConexion.Controls.Add(CrearLabelHeader("Jugador:"));
-            filaConexion.Controls.Add(txtNombre);
             filaConexion.Controls.Add(btnConectar);
+            filaConexion.Controls.Add(btnLogout);
 
             header.Controls.Add(filaTitulo, 0, 0);
             header.Controls.Add(filaConexion, 0, 1);
@@ -234,18 +252,204 @@ namespace aplicacionSockets
                 BackColor = bgVentana
             };
 
-            TabControl tabs = new TabControl
+            pnlAuth = CrearPanelAcceso();
+
+            tabs = new TabControl
             {
                 Dock = DockStyle.Fill,
                 Padding = new Point(16, 6),
-                Font = new Font("Segoe UI", 9.5f)
+                Font = new Font("Segoe UI", 9.5f),
+                Visible = false
             };
-            tabs.TabPages.Add(CrearTabJuego());
-            tabs.TabPages.Add(CrearTabPreguntas());
-            tabs.TabPages.Add(CrearTabReportes());
+
+            tabJuego = CrearTabJuego();
+            tabPreguntas = CrearTabPreguntas();
+            tabReportes = CrearTabReportes();
+            tabs.TabPages.Add(tabJuego);
 
             pnlCentro.Controls.Add(tabs);
+            pnlCentro.Controls.Add(pnlAuth);
             return pnlCentro;
+        }
+
+        private Panel CrearPanelAcceso()
+        {
+            Panel contenedor = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = bgVentana
+            };
+
+            TableLayoutPanel card = new TableLayoutPanel
+            {
+                AutoSize = true,
+                ColumnCount = 2,
+                RowCount = 9,
+                BackColor = bgCard,
+                Padding = new Padding(26, 22, 26, 22),
+                MaximumSize = new Size(560, 0),
+                MinimumSize = new Size(520, 0)
+            };
+            card.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+
+            Label lblTitulo = new Label
+            {
+                Text = "Ingresá a Preguntalos",
+                Font = new Font("Segoe UI", 14f, FontStyle.Bold),
+                ForeColor = colorTexto,
+                AutoSize = true,
+                Margin = new Padding(0, 0, 0, 4)
+            };
+            card.Controls.Add(lblTitulo, 0, 0);
+            card.SetColumnSpan(lblTitulo, 2);
+
+            Label lblSub = new Label
+            {
+                Text = "Iniciá sesión, creá una cuenta para guardar historial e insignias, o jugá como invitado.",
+                ForeColor = colorSuave,
+                AutoSize = true,
+                MaximumSize = new Size(460, 0),
+                Margin = new Padding(0, 0, 0, 14)
+            };
+            card.Controls.Add(lblSub, 0, 1);
+            card.SetColumnSpan(lblSub, 2);
+
+            txtAuthUsuario = CrearTextBoxTabla();
+            txtAuthUsuario.Margin = new Padding(0, 4, 0, 4);
+
+            txtAuthPassword = CrearTextBoxTabla();
+            txtAuthPassword.UseSystemPasswordChar = true;
+            txtAuthPassword.Margin = new Padding(0, 4, 0, 4);
+
+            card.Controls.Add(CrearLabelForm("Usuario:"), 0, 2);
+            card.Controls.Add(txtAuthUsuario, 1, 2);
+            card.Controls.Add(CrearLabelForm("Contraseña:"), 0, 3);
+            card.Controls.Add(txtAuthPassword, 1, 3);
+
+            FlowLayoutPanel filaBotonesCuenta = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                Margin = new Padding(0, 10, 0, 14)
+            };
+
+            Button btnLogin = CrearBoton("Iniciar sesión", colorPrimario, Color.White);
+            btnLogin.Margin = new Padding(0, 0, 10, 0);
+            btnLogin.Click += async (s, e) => await EjecutarAuthCuentaAsync("login");
+
+            Button btnRegistro = CrearBoton("Registrarse", colorVerde, Color.White);
+            btnRegistro.Margin = new Padding(0, 0, 0, 0);
+            btnRegistro.Click += async (s, e) => await EjecutarAuthCuentaAsync("registro");
+
+            filaBotonesCuenta.Controls.Add(btnLogin);
+            filaBotonesCuenta.Controls.Add(btnRegistro);
+            card.Controls.Add(filaBotonesCuenta, 1, 4);
+
+            Panel separador = new Panel
+            {
+                Height = 1,
+                Dock = DockStyle.Fill,
+                BackColor = Color.FromArgb(226, 232, 240),
+                Margin = new Padding(0, 6, 0, 14)
+            };
+            card.Controls.Add(separador, 0, 5);
+            card.SetColumnSpan(separador, 2);
+
+            txtNombreInvitado = CrearTextBoxTabla();
+            txtNombreInvitado.PlaceholderText = "Opcional (ej. Visitante)";
+            txtNombreInvitado.Margin = new Padding(0, 4, 0, 4);
+
+            card.Controls.Add(CrearLabelForm("Invitado:"), 0, 6);
+            card.Controls.Add(txtNombreInvitado, 1, 6);
+
+            FlowLayoutPanel filaInvitado = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                Margin = new Padding(0, 8, 0, 10)
+            };
+
+            Button btnInvitado = CrearBoton("Entrar como invitado", colorCian, Color.White);
+            btnInvitado.Margin = new Padding(0, 0, 10, 0);
+            btnInvitado.Click += async (s, e) => await EjecutarAuthInvitadoAsync();
+
+            Label lblNotaInvitado = new Label
+            {
+                Text = "Sin cuenta · no guarda historial ni insignias",
+                ForeColor = colorSuave,
+                AutoSize = true,
+                Margin = new Padding(0, 8, 0, 0)
+            };
+            filaInvitado.Controls.Add(btnInvitado);
+            filaInvitado.Controls.Add(lblNotaInvitado);
+            card.Controls.Add(filaInvitado, 1, 7);
+
+            lblAuthEstado = new Label
+            {
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                MaximumSize = new Size(460, 0),
+                ForeColor = colorSuave,
+                Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+                Text = "Completá tus datos o entrá como invitado (se conectará automáticamente si aún no lo estás).",
+                Margin = new Padding(0, 8, 0, 0)
+            };
+            card.Controls.Add(lblAuthEstado, 0, 8);
+            card.SetColumnSpan(lblAuthEstado, 2);
+
+            contenedor.Controls.Add(card);
+            contenedor.Resize += (s, e) =>
+            {
+                card.Left = Math.Max(0, (contenedor.ClientSize.Width - card.Width) / 2);
+                card.Top = Math.Max(12, (contenedor.ClientSize.Height - card.Height) / 2);
+            };
+            return contenedor;
+        }
+
+        private async Task<bool> AsegurarConexionAsync()
+        {
+            if (conectado)
+            {
+                return true;
+            }
+            return await ConectarInternoAsync();
+        }
+
+        private async Task EjecutarAuthCuentaAsync(string accion)
+        {
+            if (!await AsegurarConexionAsync())
+            {
+                return;
+            }
+            lblAuthEstado.ForeColor = colorPrimario;
+            lblAuthEstado.Text = accion == "login" ? "Verificando credenciales..." : "Creando cuenta...";
+
+            await EnviarComandoAsync("auth", accion, new Dictionary<string, string>
+            {
+                ["username"] = txtAuthUsuario.Text.Trim(),
+                ["password"] = txtAuthPassword.Text
+            });
+        }
+
+        private async Task EjecutarAuthInvitadoAsync()
+        {
+            if (!await AsegurarConexionAsync())
+            {
+                return;
+            }
+            lblAuthEstado.ForeColor = colorCian;
+            lblAuthEstado.Text = "Ingresando en modo invitado...";
+
+            Dictionary<string, string>? parametros = null;
+            if (!string.IsNullOrWhiteSpace(txtNombreInvitado.Text))
+            {
+                parametros = new Dictionary<string, string>
+                {
+                    ["nombre"] = txtNombreInvitado.Text.Trim()
+                };
+            }
+            await EnviarComandoAsync("auth", "invitado", parametros);
         }
 
         private TabPage CrearTabJuego()
@@ -310,7 +514,7 @@ namespace aplicacionSockets
                 Dock = DockStyle.Fill,
                 AutoSize = true,
                 MinimumSize = new Size(0, 38),
-                Text = "Conectate arriba y elegí Modo Clásico o Modo Examen para jugar.",
+                Text = "Elegí Modo Clásico o Modo Examen para jugar.",
                 TextAlign = ContentAlignment.MiddleLeft,
                 Padding = new Padding(12, 8, 12, 8),
                 Margin = new Padding(0, 0, 0, 10),
@@ -400,7 +604,7 @@ namespace aplicacionSockets
 
         private TabPage CrearTabPreguntas()
         {
-            TabPage tab = new TabPage("Preguntas") { BackColor = bgVentana, Padding = new Padding(12) };
+            TabPage tab = new TabPage("Admin Preguntas") { BackColor = bgVentana, Padding = new Padding(12) };
 
             TableLayoutPanel layout = new TableLayoutPanel
             {
@@ -417,7 +621,7 @@ namespace aplicacionSockets
                 Dock = DockStyle.Fill,
                 AutoSize = true,
                 ColumnCount = 4,
-                RowCount = 5,
+                RowCount = 6,
                 BackColor = bgCard,
                 Padding = new Padding(14),
                 Margin = new Padding(0, 0, 0, 10)
@@ -429,7 +633,7 @@ namespace aplicacionSockets
 
             Label lblSec = new Label
             {
-                Text = "Cargar nueva pregunta",
+                Text = "Administración de preguntas (solo ADMIN)",
                 ForeColor = colorTexto,
                 Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
                 AutoSize = true,
@@ -438,6 +642,8 @@ namespace aplicacionSockets
             form.Controls.Add(lblSec, 0, 0);
             form.SetColumnSpan(lblSec, 4);
 
+            txtIdPregunta = CrearTextBoxTabla();
+            txtIdPregunta.PlaceholderText = "Solo para editar o borrar";
             txtEnunciado = CrearTextBoxTabla();
             txtCorrecta = CrearTextBoxTabla();
             txtInc1 = CrearTextBoxTabla();
@@ -458,21 +664,23 @@ namespace aplicacionSockets
             form.Controls.Add(CrearLabelForm("Incorrecta 3:"), 2, 3);
             form.Controls.Add(txtInc3, 3, 3);
 
-            form.Controls.Add(CrearLabelForm("Categoría:"), 0, 4);
+            form.Controls.Add(CrearLabelForm("ID (Edit/Del):"), 0, 4);
+            form.Controls.Add(txtIdPregunta, 1, 4);
+            form.Controls.Add(CrearLabelForm("Categoría:"), 2, 4);
 
-            FlowLayoutPanel filaAcciones = new FlowLayoutPanel
+            FlowLayoutPanel filaCatDif = new FlowLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 AutoSize = true,
-                WrapContents = true,
-                Margin = new Padding(0, 6, 0, 0)
+                WrapContents = false,
+                Margin = new Padding(0, 2, 0, 0)
             };
 
             cmbCategoria = new ComboBox
             {
-                Width = 150,
+                Width = 140,
                 DropDownStyle = ComboBoxStyle.DropDownList,
-                Margin = new Padding(0, 3, 14, 0)
+                Margin = new Padding(0, 2, 12, 0)
             };
             cmbCategoria.Items.AddRange(new object[] { "historia", "ciencia", "deporte", "geografia", "arte" });
             cmbCategoria.SelectedIndex = 0;
@@ -482,31 +690,40 @@ namespace aplicacionSockets
                 Text = "Difícil",
                 AutoSize = true,
                 ForeColor = colorTexto,
-                Margin = new Padding(0, 6, 18, 0)
+                Margin = new Padding(0, 5, 0, 0)
+            };
+            filaCatDif.Controls.Add(cmbCategoria);
+            filaCatDif.Controls.Add(chkDificil);
+            form.Controls.Add(filaCatDif, 3, 4);
+
+            FlowLayoutPanel filaAcciones = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                AutoSize = true,
+                WrapContents = true,
+                Margin = new Padding(0, 8, 0, 0)
             };
 
-            Button btnAlta = CrearBoton("+ Guardar pregunta", colorVerde, Color.White);
-            btnAlta.Margin = new Padding(0, 0, 10, 0);
-            btnAlta.Click += async (s, e) =>
+            Button btnAlta = CrearBoton("+ Alta", colorVerde, Color.White);
+            btnAlta.Margin = new Padding(0, 0, 8, 0);
+            btnAlta.Click += async (s, e) => await EnviarComandoAsync("pregunta", "alta", ConstruirParametrosPregunta(incluirId: false));
+
+            Button btnEditar = CrearBoton("Editar #ID", colorAmbar, Color.White);
+            btnEditar.Margin = new Padding(0, 0, 8, 0);
+            btnEditar.Click += async (s, e) => await EnviarComandoAsync("pregunta", "editar", ConstruirParametrosPregunta(incluirId: true));
+
+            Button btnBorrar = CrearBoton("Borrar #ID", colorRojo, Color.White);
+            btnBorrar.Margin = new Padding(0, 0, 8, 0);
+            btnBorrar.Click += async (s, e) => await EnviarComandoAsync("pregunta", "borrar", new Dictionary<string, string>
             {
-                string categoria = cmbCategoria.SelectedItem?.ToString() ?? "historia";
-                await EnviarComandoAsync("pregunta", "alta", new Dictionary<string, string>
-                {
-                    ["enunciado"] = txtEnunciado.Text.Trim(),
-                    ["correcta"] = txtCorrecta.Text.Trim(),
-                    ["inc1"] = txtInc1.Text.Trim(),
-                    ["inc2"] = txtInc2.Text.Trim(),
-                    ["inc3"] = txtInc3.Text.Trim(),
-                    ["categoria"] = categoria,
-                    ["dificultad"] = chkDificil.Checked ? "true" : "false"
-                });
-            };
+                ["id"] = txtIdPregunta.Text.Trim()
+            });
 
             Button btnListar = CrearBoton("Actualizar lista", colorPrimario, Color.White);
             btnListar.Click += async (s, e) => await EnviarComandoAsync("pregunta", "listar");
 
-            filaAcciones.Controls.AddRange(new Control[] { cmbCategoria, chkDificil, btnAlta, btnListar });
-            form.Controls.Add(filaAcciones, 1, 4);
+            filaAcciones.Controls.AddRange(new Control[] { btnAlta, btnEditar, btnBorrar, btnListar });
+            form.Controls.Add(filaAcciones, 1, 5);
             form.SetColumnSpan(filaAcciones, 3);
 
             txtListadoPreguntas = new TextBox
@@ -526,6 +743,26 @@ namespace aplicacionSockets
 
             tab.Controls.Add(layout);
             return tab;
+        }
+
+        private Dictionary<string, string> ConstruirParametrosPregunta(bool incluirId)
+        {
+            string categoria = cmbCategoria.SelectedItem?.ToString() ?? "historia";
+            Dictionary<string, string> dict = new()
+            {
+                ["enunciado"] = txtEnunciado.Text.Trim(),
+                ["correcta"] = txtCorrecta.Text.Trim(),
+                ["inc1"] = txtInc1.Text.Trim(),
+                ["inc2"] = txtInc2.Text.Trim(),
+                ["inc3"] = txtInc3.Text.Trim(),
+                ["categoria"] = categoria,
+                ["dificultad"] = chkDificil.Checked ? "true" : "false"
+            };
+            if (incluirId)
+            {
+                dict["id"] = txtIdPregunta.Text.Trim();
+            }
+            return dict;
         }
 
         private TabPage CrearTabReportes()
@@ -556,16 +793,16 @@ namespace aplicacionSockets
             Button btnPartidas = CrearBoton("Mis Partidas", colorPrimario, Color.White);
             btnPartidas.Click += async (s, e) => await EnviarComandoAsync("reporte", "partidas");
 
-            Button btnMejores = CrearBoton("Top 5 Mejores", colorCian, Color.White);
-            btnMejores.Click += async (s, e) => await EnviarComandoAsync("reporte", "preguntas");
-
-            Button btnPeores = CrearBoton("Top 5 Peores", colorAmbar, Color.White);
-            btnPeores.Click += async (s, e) => await EnviarComandoAsync("reporte", "peores");
-
             Button btnRanking = CrearBoton("Ranking Jugadores", colorVerde, Color.White);
             btnRanking.Click += async (s, e) => await EnviarComandoAsync("reporte", "ranking");
 
-            foreach (Button b in new[] { btnInsignias, btnPartidas, btnMejores, btnPeores, btnRanking })
+            btnMejores = CrearBoton("Top 5 Mejores (Admin)", colorCian, Color.White);
+            btnMejores.Click += async (s, e) => await EnviarComandoAsync("reporte", "preguntas");
+
+            btnPeores = CrearBoton("Top 5 Peores (Admin)", colorAmbar, Color.White);
+            btnPeores.Click += async (s, e) => await EnviarComandoAsync("reporte", "peores");
+
+            foreach (Button b in new[] { btnInsignias, btnPartidas, btnRanking, btnMejores, btnPeores })
             {
                 b.Margin = new Padding(0, 0, 8, 6);
                 pnlBotones.Controls.Add(b);
@@ -618,7 +855,7 @@ namespace aplicacionSockets
 
             Label lblLog = new Label
             {
-                Text = "Consola de protocolo (Socket TCP · NDJSON / Texto)",
+                Text = "Consola de protocolo (Socket TCP · NDJSON / Texto · contraseñas enmascaradas)",
                 ForeColor = colorSuave,
                 Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
                 AutoSize = true,
@@ -753,13 +990,19 @@ namespace aplicacionSockets
                 CerrarConexion();
                 return;
             }
+            await ConectarInternoAsync();
+        }
 
+        private async Task<bool> ConectarInternoAsync()
+        {
             try
             {
                 if (!int.TryParse(txtPuerto.Text.Trim(), out int puerto) || puerto < 1 || puerto > 65535)
                 {
+                    lblAuthEstado.ForeColor = colorRojo;
+                    lblAuthEstado.Text = "Puerto inválido.";
                     Log("[ERROR] Puerto inválido.");
-                    return;
+                    return false;
                 }
 
                 cliente = new TcpClient();
@@ -767,20 +1010,23 @@ namespace aplicacionSockets
                 stream = cliente.GetStream();
                 reader = new StreamReader(stream, new UTF8Encoding(false), detectEncodingFromByteOrderMarks: false, bufferSize: 4096, leaveOpen: true);
                 conectado = true;
-                nombreEnviado = false;
 
                 btnConectar.Text = "Desconectar";
                 btnConectar.BackColor = colorRojo;
-                lblEstado.Text = "● Conectado (" + txtNombre.Text.Trim() + ")";
-                lblEstado.ForeColor = Color.FromArgb(52, 211, 153);
+                lblEstado.Text = "● Conectado (sin sesión)";
+                lblEstado.ForeColor = Color.FromArgb(250, 204, 21);
                 Log("[CLIENTE] Conectado a " + txtHost.Text.Trim() + ":" + puerto);
 
                 _ = Task.Run(() => EscucharServidorAsync());
+                return true;
             }
             catch (Exception ex)
             {
+                lblAuthEstado.ForeColor = colorRojo;
+                lblAuthEstado.Text = "No se pudo conectar: " + ex.Message;
                 Log("[ERROR] No se pudo conectar: " + ex.Message);
                 CerrarConexion();
+                return false;
             }
         }
 
@@ -843,23 +1089,14 @@ namespace aplicacionSockets
             string codigo = respuesta.Codigo ?? "";
             string tipo = respuesta.Tipo ?? "";
             string mensaje = respuesta.Mensaje ?? "";
+            string recurso = (respuesta.Recurso ?? "").ToLowerInvariant();
+            string accion = (respuesta.Accion ?? "").ToLowerInvariant();
 
             if (string.Equals(tipo, "prompt", StringComparison.OrdinalIgnoreCase))
             {
-                if (string.Equals(codigo, "INGRESE_MENSAJE", StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(codigo, "INGRESE_MENSAJE", StringComparison.OrdinalIgnoreCase))
                 {
-                    return;
-                }
-
-                Log("[SERVIDOR] " + mensaje);
-                if (string.Equals(codigo, "SOLICITAR_NOMBRE", StringComparison.OrdinalIgnoreCase)
-                    && !nombreEnviado
-                    && !string.IsNullOrWhiteSpace(txtNombre.Text))
-                {
-                    nombreEnviado = true;
-                    string jsonNombre = JsonSerializer.Serialize(
-                        new RequestNombre { Nombre = txtNombre.Text.Trim() }, JsonOpciones);
-                    _ = EnviarLineaAsync(jsonNombre);
+                    Log("[SERVIDOR] " + mensaje);
                 }
                 return;
             }
@@ -868,7 +1105,13 @@ namespace aplicacionSockets
 
             if (!respuesta.Ok)
             {
+                if (recurso == "auth" || !tabs.Visible)
+                {
+                    lblAuthEstado.ForeColor = colorRojo;
+                    lblAuthEstado.Text = mensaje;
+                }
                 ActualizarFeedback("Error: " + mensaje, esError: true);
+
                 if (string.Equals(codigo, "SERVIDOR_LLENO", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(codigo, "TIMEOUT_INACTIVIDAD", StringComparison.OrdinalIgnoreCase))
                 {
@@ -883,15 +1126,19 @@ namespace aplicacionSockets
 
             if (string.Equals(tipo, "sistema", StringComparison.OrdinalIgnoreCase))
             {
-                if (string.Equals(codigo, "SESION_INICIADA", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(codigo, "CONECTADO", StringComparison.OrdinalIgnoreCase))
                 {
-                    ActualizarFeedback("Sesión iniciada como " + txtNombre.Text.Trim() + ". Elegí un modo para jugar.");
+                    lblAuthEstado.ForeColor = colorVerde;
+                    lblAuthEstado.Text = "Conectado. Iniciá sesión, registrate o entrá como invitado.";
                 }
                 return;
             }
 
-            string recurso = (respuesta.Recurso ?? "").ToLowerInvariant();
-            string accion = (respuesta.Accion ?? "").ToLowerInvariant();
+            if (recurso == "auth")
+            {
+                ProcesarRespuestaAuth(mensaje);
+                return;
+            }
 
             if (recurso == "reporte")
             {
@@ -901,10 +1148,11 @@ namespace aplicacionSockets
 
             if (recurso == "pregunta")
             {
-                if (accion == "alta")
+                if (accion == "alta" || accion == "editar" || accion == "borrar" || accion == "eliminar")
                 {
                     txtListadoPreguntas.Text = NormalizarSaltos(mensaje) + Environment.NewLine
                         + Environment.NewLine + txtListadoPreguntas.Text;
+                    txtIdPregunta.Clear();
                     txtEnunciado.Clear();
                     txtCorrecta.Clear();
                     txtInc1.Clear();
@@ -944,6 +1192,100 @@ namespace aplicacionSockets
                 lblPregunta.Text = mensaje;
                 HabilitarOpciones(false);
             }
+        }
+
+        private void ProcesarRespuestaAuth(string mensaje)
+        {
+            if (mensaje.StartsWith("AUTH_OK", StringComparison.OrdinalIgnoreCase))
+            {
+                Dictionary<string, string> campos = ParsearCamposPipe(mensaje);
+                usuarioActual = campos.GetValueOrDefault("usuario", "Usuario");
+                rolActual = campos.GetValueOrDefault("rol", "INVITADO").ToUpperInvariant();
+                tokenActual = campos.GetValueOrDefault("token", "");
+
+                txtAuthPassword.Clear();
+                AplicarPermisosUI(rolActual);
+
+                pnlAuth.Visible = false;
+                tabs.Visible = true;
+                btnLogout.Visible = true;
+
+                lblEstado.Text = "● " + usuarioActual + " (" + rolActual + ")";
+                lblEstado.ForeColor = Color.FromArgb(52, 211, 153);
+
+                string bienvenida = rolActual == "INVITADO"
+                    ? "Ingresaste como invitado (" + usuarioActual + "). Tus partidas no guardarán historial."
+                    : "Sesión iniciada como " + usuarioActual + " (" + rolActual + ").";
+                ActualizarFeedback(bienvenida);
+                return;
+            }
+
+            if (mensaje.StartsWith("LOGOUT_OK", StringComparison.OrdinalIgnoreCase))
+            {
+                LimpiarSesionUI();
+                lblAuthEstado.ForeColor = colorSuave;
+                lblAuthEstado.Text = "Sesión cerrada. Podés iniciar sesión con otra cuenta o entrar como invitado.";
+            }
+        }
+
+        private void AplicarPermisosUI(string rol)
+        {
+            tabs.TabPages.Clear();
+            tabs.TabPages.Add(tabJuego);
+
+            bool esAdmin = string.Equals(rol, "ADMIN", StringComparison.OrdinalIgnoreCase);
+            bool esInvitado = string.Equals(rol, "INVITADO", StringComparison.OrdinalIgnoreCase);
+
+            if (esAdmin)
+            {
+                tabs.TabPages.Add(tabPreguntas);
+            }
+
+            if (!esInvitado)
+            {
+                btnMejores.Visible = esAdmin;
+                btnPeores.Visible = esAdmin;
+                tabs.TabPages.Add(tabReportes);
+            }
+
+            tabs.SelectedTab = tabJuego;
+        }
+
+        private void LimpiarSesionUI()
+        {
+            usuarioActual = null;
+            rolActual = null;
+            tokenActual = null;
+
+            tabs.Visible = false;
+            pnlAuth.Visible = true;
+            btnLogout.Visible = false;
+            HabilitarOpciones(false);
+            lblPregunta.Text = "Todavía no hay una pregunta activa.";
+            lblCategoria.Text = "PREGUNTA";
+
+            if (conectado)
+            {
+                lblEstado.Text = "● Conectado (sin sesión)";
+                lblEstado.ForeColor = Color.FromArgb(250, 204, 21);
+            }
+        }
+
+        private static Dictionary<string, string> ParsearCamposPipe(string texto)
+        {
+            Dictionary<string, string> mapa = new(StringComparer.OrdinalIgnoreCase);
+            string[] partes = texto.Split('|');
+            foreach (string p in partes)
+            {
+                int eq = p.IndexOf('=');
+                if (eq > 0)
+                {
+                    string k = p.Substring(0, eq).Trim();
+                    string v = p.Substring(eq + 1).Trim();
+                    mapa[k] = v;
+                }
+            }
+            return mapa;
         }
 
         private void MostrarPreguntaEnUI(string bloque)
@@ -1042,7 +1384,7 @@ namespace aplicacionSockets
 
             try
             {
-                Log(">> " + mensaje);
+                Log(">> " + EnmascararPasswordEnLog(mensaje));
                 byte[] datos = Encoding.UTF8.GetBytes(mensaje + "\n");
                 await stream.WriteAsync(datos, 0, datos.Length);
                 await stream.FlushAsync();
@@ -1054,23 +1396,29 @@ namespace aplicacionSockets
             }
         }
 
+        private static string EnmascararPasswordEnLog(string texto)
+        {
+            string sanitizado = RegexPasswordJson.Replace(texto, "\"password\":\"***\"");
+            return RegexPasswordTexto.Replace(sanitizado, "$1***");
+        }
+
         private void CerrarConexion()
         {
             conectado = false;
-            nombreEnviado = false;
             try { reader?.Dispose(); } catch { }
             try { stream?.Close(); } catch { }
             try { cliente?.Close(); } catch { }
             reader = null;
             stream = null;
             cliente = null;
+
             if (!IsDisposed && btnConectar != null)
             {
+                LimpiarSesionUI();
                 btnConectar.Text = "Conectar";
                 btnConectar.BackColor = colorPrimario;
                 lblEstado.Text = "● Desconectado";
                 lblEstado.ForeColor = Color.FromArgb(248, 113, 113);
-                HabilitarOpciones(false);
             }
         }
 

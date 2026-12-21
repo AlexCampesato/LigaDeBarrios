@@ -35,6 +35,51 @@ public class ContenedorPreguntas implements RepositorioPreguntas {
         }
     }
 
+    @Override
+    public Pregunta editarPregunta(int id, String enunciado, String respuestaCorrecta,
+                                   String[] respuestasIncorrectas, String categoria, boolean dificultad) {
+        lock.writeLock().lock();
+        try {
+            for (int i = 0; i < preguntas.size(); i++) {
+                Pregunta actual = preguntas.get(i);
+                if (actual.getId() == id) {
+                    Pregunta.EstadisticasSnapshot stats = actual.obtenerSnapshot();
+                    Pregunta actualizada = new Pregunta(
+                            id,
+                            enunciado,
+                            respuestaCorrecta,
+                            actual.getCreadaPor(),
+                            respuestasIncorrectas,
+                            categoria,
+                            dificultad,
+                            stats.aciertos(),
+                            stats.fallos());
+                    preguntas.set(i, actualizada);
+                    return actualizada;
+                }
+            }
+            throw new IllegalArgumentException("Pregunta no encontrada: #" + id);
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    @Override
+    public boolean eliminarPregunta(int id) {
+        lock.writeLock().lock();
+        try {
+            for (int i = 0; i < preguntas.size(); i++) {
+                if (preguntas.get(i).getId() == id) {
+                    preguntas.remove(i);
+                    return true;
+                }
+            }
+            return false;
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
     public Pregunta buscarPorId(int id) {
         lock.readLock().lock();
         try {

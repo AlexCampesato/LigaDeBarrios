@@ -14,11 +14,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Users\\Alexis\\source\\repos\\aplicacionSockets\\aplicacionSockets\\aplicacionSockets.csproj",
+      "projectUniqueName": "C:\\Users\\Alexis\\Downloads\\app-AutosJava-main\\app-AutosJava-main\\aplicacionSockets\\aplicacionSockets\\aplicacionSockets.csproj",
       "projectName": "aplicacionSockets",
-      "projectPath": "C:\\Users\\Alexis\\source\\repos\\aplicacionSockets\\aplicacionSockets\\aplicacionSockets.csproj",
+      "projectPath": "C:\\Users\\Alexis\\Downloads\\app-AutosJava-main\\app-AutosJava-main\\aplicacionSockets\\aplicacionSockets\\aplicacionSockets.csproj",
       "packagesPath": "C:\\Users\\Alexis\\.nuget\\packages\\",
-      "outputPath": "C:\\Users\\Alexis\\source\\repos\\aplicacionSockets\\aplicacionSockets\\obj\\",
+      "outputPath": "C:\\Users\\Alexis\\Downloads\\app-AutosJava-main\\app-AutosJava-main\\aplicacionSockets\\aplicacionSockets\\obj\\",
       "projectStyle": "PackageReference",
       "fallbackFolders": [
         "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"

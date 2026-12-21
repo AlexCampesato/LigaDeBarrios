@@ -1,0 +1,149 @@
+package Controladores;
+
+import java.security.SecureRandom;
+import java.util.regex.Pattern;
+
+import Modelos.Rol;
+import Modelos.SesionUsuario;
+import Modelos.Usuario;
+import Parser.Mensaje;
+import Repositorios.RepositorioUsuarios;
+import Seguridad.Autorizador;
+import Seguridad.PasswordHasher;
+import Servicios.ServiceLocator;
+import Sesiones.Contexto;
+import validador.ValidadorException;
+import validador.ValidadorString;
+
+public class ControladorAuth extends Controlador {
+
+    private static final Pattern PATRON_USERNAME = Pattern.compile("^[a-zA-Z0-9_.-]+$");
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    private final RepositorioUsuarios usuarios;
+
+    public ControladorAuth(ServiceLocator sl) {
+        super(sl);
+        this.usuarios = getServiceLocator().obtener("usuarios", RepositorioUsuarios.class);
+    }
+
+    @Override
+    public String ProcesarMensaje(Mensaje mensaje, Contexto contexto) {
+        switch (mensaje.getAccion()) {
+            case "registro":
+                return registrar(mensaje, contexto);
+            case "login":
+                return login(mensaje, contexto);
+            case "invitado":
+            case "entrarcomoinvitado":
+                return entrarComoInvitado(mensaje, contexto);
+            case "logout":
+                return logout(contexto);
+            case "perfil":
+                return perfil(contexto);
+            default:
+                return "Acción no reconocida. Opciones: registro, login, invitado, logout, perfil";
+        }
+    }
+
+    private String registrar(Mensaje mensaje, Contexto contexto) {
+        String username = validarUsername(mensaje.getParametro("username"));
+        String password = validarPassword(mensaje.getParametro("password"));
+
+        if (usuarios.existeUsername(username)) {
+            throw new ValidadorException("El nombre de usuario ya existe: " + username);
+        }
+
+        String hash = PasswordHasher.hash(password);
+        // El registro publico siempre crea cuentas con rol JUGADOR (nunca ADMIN)
+        Usuario creado = usuarios.crear(username, hash, Rol.JUGADOR);
+        SesionUsuario sesion = SesionUsuario.paraUsuarioRegistrado(creado);
+        guardarSesion(contexto, sesion);
+
+        return formatearAuthOk(sesion);
+    }
+
+    private String login(Mensaje mensaje, Contexto contexto) {
+        String username = ValidadorString.from(mensaje.getParametro("username"))
+                .validarLongitud(3, 50)
+                .obtenerValor();
+        String password = mensaje.getParametro("password");
+        if (password == null || password.isEmpty()) {
+            throw new ValidadorException("La contraseña no puede estar vacia.");
+        }
+
+        Usuario usuario = usuarios.buscarPorUsername(username);
+        if (usuario == null || !PasswordHasher.verificar(password, usuario.getPasswordHash())) {
+            throw new ValidadorException("Credenciales invalidas.");
+        }
+
+        SesionUsuario sesion = SesionUsuario.paraUsuarioRegistrado(usuario);
+        guardarSesion(contexto, sesion);
+
+        return formatearAuthOk(sesion);
+    }
+
+    private String entrarComoInvitado(Mensaje mensaje, Contexto contexto) {
+        String nombreParam = mensaje.getParametro("nombre");
+        String nombreVisible;
+        if (nombreParam == null || nombreParam.trim().isEmpty()) {
+            nombreVisible = "Invitado-" + (1000 + RANDOM.nextInt(9000));
+        } else {
+            nombreVisible = ValidadorString.from(nombreParam)
+                    .validarLongitud(2, 40)
+                    .obtenerValor();
+        }
+
+        SesionUsuario sesion = SesionUsuario.paraInvitado(nombreVisible);
+        guardarSesion(contexto, sesion);
+
+        return formatearAuthOk(sesion);
+    }
+
+    private String logout(Contexto contexto) {
+        Autorizador.requerirSesion(contexto);
+        contexto.limpiarContexto();
+        return "LOGOUT_OK | Sesion de usuario cerrada.";
+    }
+
+    private String perfil(Contexto contexto) {
+        SesionUsuario sesion = Autorizador.requerirSesion(contexto);
+        return "PERFIL | usuario=" + sesion.getUsername()
+                + " | rol=" + sesion.getRol().name()
+                + " | registrado=" + sesion.esUsuarioRegistrado();
+    }
+
+    private void guardarSesion(Contexto contexto, SesionUsuario sesion) {
+        contexto.limpiarContexto();
+        contexto.setAtributo(Autorizador.CLAVE_SESION_USUARIO, sesion);
+        contexto.setNombreCliente(sesion.getUsername());
+    }
+
+    private String formatearAuthOk(SesionUsuario sesion) {
+        return "AUTH_OK | usuario=" + sesion.getUsername()
+                + " | rol=" + sesion.getRol().name()
+                + " | token=" + sesion.getToken();
+    }
+
+    private String validarUsername(String username) {
+        return ValidadorString.from(username)
+                .validarLongitud(3, 50)
+                .validar(
+                        u -> PATRON_USERNAME.matcher(u).matches(),
+                        "El username solo puede contener letras, numeros, '_', '.' o '-' (sin espacios).")
+                .obtenerValor();
+    }
+
+    private String validarPassword(String password) {
+        if (password == null || password.isEmpty()) {
+            throw new ValidadorException("La contraseña no puede estar vacia.");
+        }
+        if (password.length() < 6) {
+            throw new ValidadorException("La contraseña debe tener al menos 6 caracteres.");
+        }
+        if (password.length() > 100) {
+            throw new ValidadorException("La contraseña no puede superar los 100 caracteres.");
+        }
+        return password;
+    }
+}

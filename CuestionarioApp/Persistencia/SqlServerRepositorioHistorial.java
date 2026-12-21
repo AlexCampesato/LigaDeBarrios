@@ -5,6 +5,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Types;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -33,8 +34,8 @@ public class SqlServerRepositorioHistorial implements RepositorioHistorial {
         }
 
         String sqlPartida = "INSERT INTO dbo.partidas "
-                + "(nombre_jugador, modo, cant_respondidas, aciertos, puntaje_total) "
-                + "VALUES (?, ?, ?, ?, ?)";
+                + "(nombre_jugador, modo, cant_respondidas, aciertos, puntaje_total, usuario_id) "
+                + "VALUES (?, ?, ?, ?, ?, ?)";
         String sqlInsignia = "INSERT INTO dbo.partida_insignias (partida_id, categoria) VALUES (?, ?)";
 
         try (Connection conn = conexion.abrirConexion()) {
@@ -48,6 +49,11 @@ public class SqlServerRepositorioHistorial implements RepositorioHistorial {
                     ps.setInt(3, partidaNueva.getCantRespondidas());
                     ps.setInt(4, partidaNueva.getAciertos());
                     ps.setInt(5, partidaNueva.getPuntajeTotal());
+                    if (partidaNueva.getUsuarioId() != null) {
+                        ps.setInt(6, partidaNueva.getUsuarioId());
+                    } else {
+                        ps.setNull(6, Types.INTEGER);
+                    }
                     ps.executeUpdate();
 
                     try (ResultSet keys = ps.getGeneratedKeys()) {

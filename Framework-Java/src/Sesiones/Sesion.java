@@ -19,13 +19,20 @@ public class Sesion implements Runnable {
     private final ControllerLocator locator;
     private final ProtocoloParser parser;
     private final ProtocoloSerializer serializer;
+    private final boolean requerirNombreInicial;
 
     public Sesion(Comunicador comunicador, ControllerLocator locator, ProtocoloParser parser) {
-        this(comunicador, locator, parser, new TextoRespuestaSerializer());
+        this(comunicador, locator, parser, new TextoRespuestaSerializer(), true);
     }
 
     public Sesion(Comunicador comunicador, ControllerLocator locator,
                   ProtocoloParser parser, ProtocoloSerializer serializer) {
+        this(comunicador, locator, parser, serializer, true);
+    }
+
+    public Sesion(Comunicador comunicador, ControllerLocator locator,
+                  ProtocoloParser parser, ProtocoloSerializer serializer,
+                  boolean requerirNombreInicial) {
         if (comunicador == null) {
             throw new IllegalArgumentException("El comunicador no puede ser null.");
         }
@@ -42,12 +49,22 @@ public class Sesion implements Runnable {
         this.locator = locator;
         this.parser = parser;
         this.serializer = serializer;
+        this.requerirNombreInicial = requerirNombreInicial;
         this.contexto = new Contexto();
     }
 
     @Override
     public void run() {
         try {
+            if (!requerirNombreInicial) {
+                enviar(Respuesta.sistema(
+                        "CONECTADO",
+                        "Conectado al servidor. Formato: " + parser.descripcionFormato()
+                                + ". Escriba 'salir' para desconectar."));
+                procesarCicloComandos();
+                return;
+            }
+
             // Ciclo externo: una vuelta por cada sesion de usuario en esta conexion
             while (!Thread.currentThread().isInterrupted()) {
                 if (!solicitarNombre()) {
@@ -60,68 +77,8 @@ public class Sesion implements Runnable {
                                 + ". Formato: " + parser.descripcionFormato()
                                 + ". Escriba 'salir' para cerrar sesion."));
 
-                // Ciclo interno: una vuelta por cada mensaje del cliente
-                while (!Thread.currentThread().isInterrupted()) {
-                    enviar(Respuesta.prompt("INGRESE_MENSAJE", "Ingrese mensaje"));
-
-                    String mensajeIngresado;
-                    try {
-                        mensajeIngresado = comunicador.Recibe();
-                    } catch (ComunicadorSocket.MensajeMuyLargoException e) {
-                        enviar(Respuesta.error("FORMATO_INVALIDO", e.getMessage()));
-                        return;
-                    }
-
-                    if (mensajeIngresado == null) {
-                        return;
-                    }
-
-                    if (parser.esComandoDesconexion(mensajeIngresado)) {
-                        contexto.limpiarContexto();
-                        enviar(Respuesta.sistema("SESION_CERRADA", "Sesion cerrada."));
-                        break;
-                    }
-
-                    Mensaje mensajeParseado;
-                    try {
-                        mensajeParseado = parser.parse(mensajeIngresado);
-                    } catch (IllegalArgumentException e) {
-                        enviar(Respuesta.error("FORMATO_INVALIDO", e.getMessage()));
-                        continue;
-                    }
-
-                    Controlador controlador = locator.obtener(mensajeParseado.getRecurso());
-                    if (controlador == null) {
-                        enviar(Respuesta.error(
-                                "RECURSO_NO_ENCONTRADO",
-                                mensajeParseado.getRecurso(),
-                                mensajeParseado.getAccion(),
-                                "Recurso no encontrado: " + mensajeParseado.getRecurso()));
-                        continue;
-                    }
-
-                    try {
-                        String respuesta = controlador.ProcesarMensaje(mensajeParseado, contexto);
-                        enviar(Respuesta.ok(
-                                mensajeParseado.getRecurso(),
-                                mensajeParseado.getAccion(),
-                                respuesta != null ? respuesta : ""));
-                    } catch (ValidadorException | IllegalArgumentException e) {
-                        enviar(Respuesta.error(
-                                "VALIDACION",
-                                mensajeParseado.getRecurso(),
-                                mensajeParseado.getAccion(),
-                                e.getMessage()));
-                    } catch (Exception e) {
-                        System.err.println("[Ochurus] Error interno procesando "
-                                + mensajeParseado.getRecurso() + "." + mensajeParseado.getAccion() + ":");
-                        e.printStackTrace(System.err);
-                        enviar(Respuesta.error(
-                                "ERROR_INTERNO",
-                                mensajeParseado.getRecurso(),
-                                mensajeParseado.getAccion(),
-                                "Error interno del servidor."));
-                    }
+                if (!procesarCicloComandos()) {
+                    return;
                 }
             }
         } catch (ComunicadorSocket.TimeoutException e) {
@@ -141,6 +98,73 @@ public class Sesion implements Runnable {
                 }
             }
         }
+    }
+
+    // Devuelve true si el cliente cerro sesion voluntariamente (salir), false si se desconecto o hubo error fatal
+    private boolean procesarCicloComandos() {
+        while (!Thread.currentThread().isInterrupted()) {
+            enviar(Respuesta.prompt("INGRESE_MENSAJE", "Ingrese mensaje"));
+
+            String mensajeIngresado;
+            try {
+                mensajeIngresado = comunicador.Recibe();
+            } catch (ComunicadorSocket.MensajeMuyLargoException e) {
+                enviar(Respuesta.error("FORMATO_INVALIDO", e.getMessage()));
+                return false;
+            }
+
+            if (mensajeIngresado == null) {
+                return false;
+            }
+
+            if (parser.esComandoDesconexion(mensajeIngresado)) {
+                contexto.limpiarContexto();
+                enviar(Respuesta.sistema("SESION_CERRADA", "Sesion cerrada."));
+                return true;
+            }
+
+            Mensaje mensajeParseado;
+            try {
+                mensajeParseado = parser.parse(mensajeIngresado);
+            } catch (IllegalArgumentException e) {
+                enviar(Respuesta.error("FORMATO_INVALIDO", e.getMessage()));
+                continue;
+            }
+
+            Controlador controlador = locator.obtener(mensajeParseado.getRecurso());
+            if (controlador == null) {
+                enviar(Respuesta.error(
+                        "RECURSO_NO_ENCONTRADO",
+                        mensajeParseado.getRecurso(),
+                        mensajeParseado.getAccion(),
+                        "Recurso no encontrado: " + mensajeParseado.getRecurso()));
+                continue;
+            }
+
+            try {
+                String respuesta = controlador.ProcesarMensaje(mensajeParseado, contexto);
+                enviar(Respuesta.ok(
+                        mensajeParseado.getRecurso(),
+                        mensajeParseado.getAccion(),
+                        respuesta != null ? respuesta : ""));
+            } catch (ValidadorException | IllegalArgumentException e) {
+                enviar(Respuesta.error(
+                        "VALIDACION",
+                        mensajeParseado.getRecurso(),
+                        mensajeParseado.getAccion(),
+                        e.getMessage()));
+            } catch (Exception e) {
+                System.err.println("[Ochurus] Error interno procesando "
+                        + mensajeParseado.getRecurso() + "." + mensajeParseado.getAccion() + ":");
+                e.printStackTrace(System.err);
+                enviar(Respuesta.error(
+                        "ERROR_INTERNO",
+                        mensajeParseado.getRecurso(),
+                        mensajeParseado.getAccion(),
+                        "Error interno del servidor."));
+            }
+        }
+        return false;
     }
 
     private boolean solicitarNombre() {

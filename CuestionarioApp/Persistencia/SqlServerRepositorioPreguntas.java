@@ -75,6 +75,60 @@ public class SqlServerRepositorioPreguntas implements RepositorioPreguntas {
     }
 
     @Override
+    public Pregunta editarPregunta(int id, String enunciado, String respuestaCorrecta,
+                                   String[] respuestasIncorrectas, String categoria, boolean dificultad) {
+        // Valida invariantes antes de tocar SQL Server
+        Pregunta validada = new Pregunta(id, enunciado, respuestaCorrecta, "Sistema",
+                respuestasIncorrectas, categoria, dificultad);
+        String[] inc = validada.getRespuestasIncorrectas();
+
+        String sql = "UPDATE dbo.preguntas "
+                + "SET enunciado = ?, respuesta_correcta = ?, inc1 = ?, inc2 = ?, inc3 = ?, "
+                + "categoria = ?, dificultad = ? "
+                + "WHERE id = ?";
+
+        try (Connection conn = conexion.abrirConexion();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setString(1, validada.getEnunciado());
+            ps.setString(2, validada.getRespuestaCorrecta());
+            ps.setString(3, inc[0]);
+            ps.setString(4, inc[1]);
+            ps.setString(5, inc[2]);
+            ps.setString(6, validada.getCategoria());
+            ps.setBoolean(7, validada.isDificil());
+            ps.setInt(8, id);
+
+            int filas = ps.executeUpdate();
+            if (filas == 0) {
+                throw new IllegalArgumentException("Pregunta no encontrada: #" + id);
+            }
+        } catch (SQLException e) {
+            throw new RepositorioException("Error al editar pregunta #" + id + " en SQL Server.", e);
+        }
+
+        Pregunta actualizada = buscarPorId(id);
+        if (actualizada == null) {
+            throw new IllegalArgumentException("Pregunta no encontrada tras editar: #" + id);
+        }
+        return actualizada;
+    }
+
+    @Override
+    public boolean eliminarPregunta(int id) {
+        String sql = "DELETE FROM dbo.preguntas WHERE id = ?";
+
+        try (Connection conn = conexion.abrirConexion();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setInt(1, id);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            throw new RepositorioException("Error al eliminar pregunta #" + id + " en SQL Server.", e);
+        }
+    }
+
+    @Override
     public Pregunta buscarPorId(int id) {
         String sql = "SELECT " + COLUMNAS_PREGUNTA + " FROM dbo.preguntas WHERE id = ?";
 

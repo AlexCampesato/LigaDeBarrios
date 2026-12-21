@@ -16,7 +16,7 @@ import Repositorios.RepositorioException;
 public class ConexionSqlServer {
 
     private static final String DRIVER_CLASS = "com.microsoft.sqlserver.jdbc.SQLServerDriver";
-    private static final List<String> TABLAS_REQUERIDAS = List.of("preguntas", "partidas", "partida_insignias");
+    private static final List<String> TABLAS_REQUERIDAS = List.of("preguntas", "partidas", "partida_insignias", "usuarios");
 
     private final ConfiguracionDB config;
 
@@ -71,7 +71,7 @@ public class ConexionSqlServer {
                 if (!tablasEncontradas.contains(requerida)) {
                     throw new RepositorioException(
                             "Falta la tabla dbo." + requerida
-                                    + " en SQL Server. Ejecute CuestionarioApp/sql/01_schema_y_seed.sql en SSMS 22.");
+                                    + " en SQL Server. Ejecute CuestionarioApp/sql/01_schema_y_seed.sql y 02_etapa3_usuarios.sql en SSMS 22.");
                 }
             }
         } catch (SQLException e) {

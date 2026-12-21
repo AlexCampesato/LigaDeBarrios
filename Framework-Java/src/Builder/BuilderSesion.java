@@ -17,6 +17,7 @@ public class BuilderSesion {
     private ProtocoloParser parser;
     private ProtocoloSerializer serializer;
     private Map<String, ControladorFactory> factories;
+    private boolean requerirNombreInicial = true;
 
     public BuilderSesion setComunicador(Comunicador comunicador) {
         if (comunicador == null) {
@@ -50,6 +51,11 @@ public class BuilderSesion {
         return this;
     }
 
+    public BuilderSesion setRequerirNombreInicial(boolean requerirNombreInicial) {
+        this.requerirNombreInicial = requerirNombreInicial;
+        return this;
+    }
+
     public Sesion build() {
         if (comunicador == null) {
             throw new IllegalStateException("Falta configurar el comunicador en BuilderSesion.");
@@ -76,6 +82,6 @@ public class BuilderSesion {
             locator.registrar(recurso, controlador);
         }
 
-        return new Sesion(comunicador, locator, parser, serializerEfectivo);
+        return new Sesion(comunicador, locator, parser, serializerEfectivo, requerirNombreInicial);
     }
 }

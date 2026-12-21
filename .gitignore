@@ -10,4 +10,5 @@ tmp/
 .project
 .settings/
 CuestionarioApp/config/db.properties
+CuestionarioApp/config/db.properties.example
 

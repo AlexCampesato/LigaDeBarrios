@@ -4,11 +4,14 @@ import java.util.List;
 import java.util.Locale;
 
 import Modelos.Pregunta;
+import Modelos.SesionUsuario;
 import Parser.Mensaje;
 import Repositorios.RepositorioPreguntas;
+import Seguridad.Autorizador;
 import Servicios.ServiceLocator;
 import Sesiones.Contexto;
 import validador.ValidadorException;
+import validador.ValidadorInt;
 import validador.ValidadorString;
 
 public class ControladorPreguntas extends Controlador {
@@ -22,36 +25,48 @@ public class ControladorPreguntas extends Controlador {
 
     @Override
     public String ProcesarMensaje(Mensaje mensajee, Contexto contexto) {
+        // Toda administracion del banco de preguntas requiere rol ADMIN verificado en servidor
+        SesionUsuario admin = Autorizador.requerirAdmin(contexto);
+
         switch (mensajee.getAccion()) {
             case "alta": {
-                String enunciado = ValidadorString.from(mensajee.getParametro("enunciado"))
-                        .validarLongitud(3, 200).obtenerValor();
-                String correcta = ValidadorString.from(mensajee.getParametro("correcta"))
-                        .validarLongitud(1, 100).obtenerValor();
-
-                String[] incorrectas = new String[3];
-                incorrectas[0] = ValidadorString.from(mensajee.getParametro("inc1"))
-                        .validarLongitud(1, 100).obtenerValor();
-                incorrectas[1] = ValidadorString.from(mensajee.getParametro("inc2"))
-                        .validarLongitud(1, 100).obtenerValor();
-                incorrectas[2] = ValidadorString.from(mensajee.getParametro("inc3"))
-                        .validarLongitud(1, 100).obtenerValor();
-
-                String categoria = ValidadorString.from(mensajee.getParametro("categoria"))
-                        .validarLongitud(2, 30)
-                        .validar(
-                                c -> Pregunta.getCategorias().contains(c.toLowerCase(Locale.ROOT)),
-                                "Categoria invalida. Use: " + Pregunta.getCategorias())
-                        .obtenerValor();
-
+                String enunciado = validarEnunciado(mensajee);
+                String correcta = validarOpcion(mensajee, "correcta");
+                String[] incorrectas = validarIncorrectas(mensajee);
+                String categoria = validarCategoria(mensajee);
                 boolean dificultad = parsearDificultad(mensajee.getParametro("dificultad"));
-                String creadaPor = ValidadorString.from(contexto.getNombreCliente())
-                        .validarLongitud(2, 40).obtenerValor();
+                String creadaPor = admin.getUsername();
 
                 Pregunta creada = contenedor.agregarPregunta(
-                        enunciado, correcta, creadaPor, incorrectas, categoria, dificultad
-                );
+                        enunciado, correcta, creadaPor, incorrectas, categoria, dificultad);
                 return "Pregunta #" + creada.getId() + " creada por " + creadaPor;
+            }
+            case "editar": {
+                int id = ValidadorInt.from(mensajee.getParametro("id"))
+                        .validarFormato()
+                        .validarRango(1, Integer.MAX_VALUE)
+                        .obtenerValor();
+                String enunciado = validarEnunciado(mensajee);
+                String correcta = validarOpcion(mensajee, "correcta");
+                String[] incorrectas = validarIncorrectas(mensajee);
+                String categoria = validarCategoria(mensajee);
+                boolean dificultad = parsearDificultad(mensajee.getParametro("dificultad"));
+
+                Pregunta editada = contenedor.editarPregunta(
+                        id, enunciado, correcta, incorrectas, categoria, dificultad);
+                return "Pregunta #" + editada.getId() + " actualizada por " + admin.getUsername();
+            }
+            case "borrar":
+            case "eliminar": {
+                int id = ValidadorInt.from(mensajee.getParametro("id"))
+                        .validarFormato()
+                        .validarRango(1, Integer.MAX_VALUE)
+                        .obtenerValor();
+                boolean eliminada = contenedor.eliminarPregunta(id);
+                if (!eliminada) {
+                    throw new ValidadorException("No existe la pregunta #" + id + ".");
+                }
+                return "Pregunta #" + id + " eliminada por " + admin.getUsername();
             }
             case "listar": {
                 List<Pregunta> preguntasL = contenedor.listarPreguntas();
@@ -65,8 +80,37 @@ public class ControladorPreguntas extends Controlador {
                 return sb.toString();
             }
             default:
-                return "Acción no reconocida. Opciones: alta, listar";
+                return "Acción no reconocida. Opciones: alta, editar, borrar, listar";
         }
+    }
+
+    private String validarEnunciado(Mensaje mensajee) {
+        return ValidadorString.from(mensajee.getParametro("enunciado"))
+                .validarLongitud(3, 200)
+                .obtenerValor();
+    }
+
+    private String validarOpcion(Mensaje mensajee, String clave) {
+        return ValidadorString.from(mensajee.getParametro(clave))
+                .validarLongitud(1, 100)
+                .obtenerValor();
+    }
+
+    private String[] validarIncorrectas(Mensaje mensajee) {
+        return new String[] {
+                validarOpcion(mensajee, "inc1"),
+                validarOpcion(mensajee, "inc2"),
+                validarOpcion(mensajee, "inc3")
+        };
+    }
+
+    private String validarCategoria(Mensaje mensajee) {
+        return ValidadorString.from(mensajee.getParametro("categoria"))
+                .validarLongitud(2, 30)
+                .validar(
+                        c -> Pregunta.getCategorias().contains(c.toLowerCase(Locale.ROOT)),
+                        "Categoria invalida. Use: " + Pregunta.getCategorias())
+                .obtenerValor();
     }
 
     private boolean parsearDificultad(String valor) {
