@@ -1,12 +1,14 @@
 package Controladores;
 
 import java.util.List;
+import java.util.Locale;
 
 import Contenedores.ContenedorPreguntas;
 import Modelos.Pregunta;
 import Parser.Mensaje;
 import Servicios.ServiceLocator;
 import Sesiones.Contexto;
+import validador.ValidadorException;
 import validador.ValidadorString;
 
 public class ControladorPreguntas extends Controlador {
@@ -15,7 +17,7 @@ public class ControladorPreguntas extends Controlador {
 
     public ControladorPreguntas(ServiceLocator sl) {
         super(sl);
-        this.contenedor = (ContenedorPreguntas) getServiceLocator().obtener("preguntas");
+        this.contenedor = getServiceLocator().obtener("preguntas", ContenedorPreguntas.class);
     }
 
     @Override
@@ -28,14 +30,23 @@ public class ControladorPreguntas extends Controlador {
                         .validarLongitud(1, 100).obtenerValor();
 
                 String[] incorrectas = new String[3];
-                incorrectas[0] = ValidadorString.from(mensajee.getParametro("inc1")).validarLongitud(1, 100).obtenerValor();
-                incorrectas[1] = ValidadorString.from(mensajee.getParametro("inc2")).validarLongitud(1, 100).obtenerValor();
-                incorrectas[2] = ValidadorString.from(mensajee.getParametro("inc3")).validarLongitud(1, 100).obtenerValor();
+                incorrectas[0] = ValidadorString.from(mensajee.getParametro("inc1"))
+                        .validarLongitud(1, 100).obtenerValor();
+                incorrectas[1] = ValidadorString.from(mensajee.getParametro("inc2"))
+                        .validarLongitud(1, 100).obtenerValor();
+                incorrectas[2] = ValidadorString.from(mensajee.getParametro("inc3"))
+                        .validarLongitud(1, 100).obtenerValor();
 
                 String categoria = ValidadorString.from(mensajee.getParametro("categoria"))
-                        .validarLongitud(2, 30).obtenerValor();
-                boolean dificultad = Boolean.parseBoolean(mensajee.getParametro("dificultad"));
-                String creadaPor = contexto.getNombreCliente();
+                        .validarLongitud(2, 30)
+                        .validar(
+                                c -> Pregunta.getCategorias().contains(c.toLowerCase(Locale.ROOT)),
+                                "Categoria invalida. Use: " + Pregunta.getCategorias())
+                        .obtenerValor();
+
+                boolean dificultad = parsearDificultad(mensajee.getParametro("dificultad"));
+                String creadaPor = ValidadorString.from(contexto.getNombreCliente())
+                        .validarLongitud(2, 40).obtenerValor();
 
                 Pregunta creada = contenedor.agregarPregunta(
                         enunciado, correcta, creadaPor, incorrectas, categoria, dificultad
@@ -54,7 +65,21 @@ public class ControladorPreguntas extends Controlador {
                 return sb.toString();
             }
             default:
-                return "Acción no reconocida. Opciones: alta, listar";
+                return "AcciÃ³n no reconocida. Opciones: alta, listar";
         }
+    }
+
+    private boolean parsearDificultad(String valor) {
+        if (valor == null || valor.trim().isEmpty()) {
+            return false;
+        }
+        String limpio = valor.trim().toLowerCase(Locale.ROOT);
+        if ("true".equals(limpio)) {
+            return true;
+        }
+        if ("false".equals(limpio)) {
+            return false;
+        }
+        throw new ValidadorException("El parametro 'dificultad' debe ser 'true' o 'false'.");
     }
 }

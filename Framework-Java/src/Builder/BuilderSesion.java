@@ -1,53 +1,81 @@
 package Builder;
-import Sesiones.Sesion;
-import Interfaces.Comunicador;
 
 import java.util.Map;
 
 import Controladores.Controlador;
 import Controladores.ControllerLocator;
 import Factory.ControladorFactory;
-import Parser.MensajeParser;
-
+import Interfaces.Comunicador;
+import Parser.ProtocoloParser;
+import Parser.ProtocoloSerializer;
+import Parser.TextoRespuestaSerializer;
+import Sesiones.Sesion;
 
 public class BuilderSesion {
-	
-	private Comunicador comunicador ;
-	private MensajeParser parser;
-	private Map<String, ControladorFactory> factories;
 
-	
-	//constr
-	
-	public BuilderSesion setComunicador(Comunicador comunicador) {
-		 this.comunicador = comunicador;
-		 return this;
-	}
+    private Comunicador comunicador;
+    private ProtocoloParser parser;
+    private ProtocoloSerializer serializer;
+    private Map<String, ControladorFactory> factories;
 
-	public BuilderSesion setParser(MensajeParser parser) {
-		 this.parser = parser;
-		 return this;
-	}
-	public BuilderSesion setFactories(Map<String, ControladorFactory> factories) {
-    this.factories = factories;
-    return this;
-}
-	//La Sesion llama a locator.obtener(mensaje.getRecurso())
-public Sesion build() {
-	ControllerLocator locator = new ControllerLocator();
+    public BuilderSesion setComunicador(Comunicador comunicador) {
+        if (comunicador == null) {
+            throw new IllegalArgumentException("El comunicador no puede ser null.");
+        }
+        this.comunicador = comunicador;
+        return this;
+    }
 
-	//for con map - usa keyset para devolcer las claves
-	//cada recurso se enlaza con la factory
-	for (String recurso : factories.keySet()) {
-		
-		//controlador es abstracta y la factory tiene metodo crear que devuelve 
-		//controlador por el supplier 
-		//usa factory del recurso de esa vuelta, crea y cada recurso registra su controlador
-		 Controlador controlador = factories.get(recurso).crear();
-		 //se registra cada recurso
-		 locator.registrar(recurso, controlador);
-	}
-   // locator.registrar("auto", factory.crear());
-    return new Sesion(comunicador, locator, parser);
-}
+    public BuilderSesion setParser(ProtocoloParser parser) {
+        if (parser == null) {
+            throw new IllegalArgumentException("El parser no puede ser null.");
+        }
+        this.parser = parser;
+        return this;
+    }
+
+    public BuilderSesion setSerializer(ProtocoloSerializer serializer) {
+        if (serializer == null) {
+            throw new IllegalArgumentException("El serializer no puede ser null.");
+        }
+        this.serializer = serializer;
+        return this;
+    }
+
+    public BuilderSesion setFactories(Map<String, ControladorFactory> factories) {
+        if (factories == null || factories.isEmpty()) {
+            throw new IllegalArgumentException("Debe proveer al menos una factory de controlador.");
+        }
+        this.factories = factories;
+        return this;
+    }
+
+    public Sesion build() {
+        if (comunicador == null) {
+            throw new IllegalStateException("Falta configurar el comunicador en BuilderSesion.");
+        }
+        if (parser == null) {
+            throw new IllegalStateException("Falta configurar el parser en BuilderSesion.");
+        }
+        if (factories == null || factories.isEmpty()) {
+            throw new IllegalStateException("Faltan las factories de controladores en BuilderSesion.");
+        }
+
+        ProtocoloSerializer serializerEfectivo = (serializer != null)
+                ? serializer
+                : new TextoRespuestaSerializer();
+
+        ControllerLocator locator = new ControllerLocator();
+        for (Map.Entry<String, ControladorFactory> entry : factories.entrySet()) {
+            String recurso = entry.getKey();
+            ControladorFactory factory = entry.getValue();
+            if (factory == null) {
+                throw new IllegalStateException("Factory null registrada para el recurso: " + recurso);
+            }
+            Controlador controlador = factory.crear();
+            locator.registrar(recurso, controlador);
+        }
+
+        return new Sesion(comunicador, locator, parser, serializerEfectivo);
+    }
 }

@@ -1,7 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Net.Sockets;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -9,9 +13,62 @@ namespace aplicacionSockets
 {
     public partial class Form1 : Form
     {
-        private TcpClient cliente;
-        private NetworkStream stream;
+        private static readonly JsonSerializerOptions JsonOpciones = new()
+        {
+            PropertyNameCaseInsensitive = true
+        };
+
+        private sealed class RequestComando
+        {
+            [JsonPropertyName("recurso")]
+            public string Recurso { get; set; } = "";
+
+            [JsonPropertyName("accion")]
+            public string Accion { get; set; } = "";
+
+            [JsonPropertyName("parametros")]
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public Dictionary<string, string>? Parametros { get; set; }
+        }
+
+        private sealed class RequestNombre
+        {
+            [JsonPropertyName("nombre")]
+            public string Nombre { get; set; } = "";
+        }
+
+        private sealed class RequestDesconexion
+        {
+            [JsonPropertyName("accion")]
+            public string Accion { get; set; } = "salir";
+        }
+
+        private sealed class RespuestaServidor
+        {
+            [JsonPropertyName("ok")]
+            public bool Ok { get; set; }
+
+            [JsonPropertyName("tipo")]
+            public string? Tipo { get; set; }
+
+            [JsonPropertyName("codigo")]
+            public string? Codigo { get; set; }
+
+            [JsonPropertyName("recurso")]
+            public string? Recurso { get; set; }
+
+            [JsonPropertyName("accion")]
+            public string? Accion { get; set; }
+
+            [JsonPropertyName("mensaje")]
+            public string? Mensaje { get; set; }
+        }
+
+        private TcpClient? cliente;
+        private NetworkStream? stream;
+        private StreamReader? reader;
         private bool conectado = false;
+        private bool nombreEnviado = false;
 
         private readonly Color bgVentana = Color.FromArgb(241, 245, 249);
         private readonly Color bgHeader = Color.FromArgb(15, 23, 42);
@@ -24,31 +81,31 @@ namespace aplicacionSockets
         private readonly Color colorTexto = Color.FromArgb(30, 41, 59);
         private readonly Color colorSuave = Color.FromArgb(100, 116, 139);
 
-        private TextBox txtHost;
-        private TextBox txtPuerto;
-        private TextBox txtNombre;
-        private Button btnConectar;
-        private Label lblEstado;
+        private TextBox txtHost = null!;
+        private TextBox txtPuerto = null!;
+        private TextBox txtNombre = null!;
+        private Button btnConectar = null!;
+        private Label lblEstado = null!;
 
-        private Label lblModoActivo;
-        private Label lblFeedback;
-        private Label lblCategoria;
-        private Label lblPregunta;
-        private Button[] btnOpciones = new Button[4];
+        private Label lblModoActivo = null!;
+        private Label lblFeedback = null!;
+        private Label lblCategoria = null!;
+        private Label lblPregunta = null!;
+        private readonly Button[] btnOpciones = new Button[4];
 
-        private TextBox txtEnunciado;
-        private TextBox txtCorrecta;
-        private TextBox txtInc1;
-        private TextBox txtInc2;
-        private TextBox txtInc3;
-        private ComboBox cmbCategoria;
-        private CheckBox chkDificil;
-        private TextBox txtListadoPreguntas;
+        private TextBox txtEnunciado = null!;
+        private TextBox txtCorrecta = null!;
+        private TextBox txtInc1 = null!;
+        private TextBox txtInc2 = null!;
+        private TextBox txtInc3 = null!;
+        private ComboBox cmbCategoria = null!;
+        private CheckBox chkDificil = null!;
+        private TextBox txtListadoPreguntas = null!;
 
-        private TextBox txtResultadoReporte;
+        private TextBox txtResultadoReporte = null!;
 
-        private TextBox txtConsola;
-        private TextBox txtComandoManual;
+        private TextBox txtConsola = null!;
+        private TextBox txtComandoManual = null!;
 
         public Form1()
         {
@@ -59,7 +116,7 @@ namespace aplicacionSockets
 
         private void ArmarInterfaz()
         {
-            this.Text = "Preguntalos · Cliente Desktop (Sockets TCP)";
+            this.Text = "Preguntalos · Cliente Desktop (Sockets TCP / NDJSON)";
             this.Size = new Size(1000, 760);
             this.MinimumSize = new Size(880, 680);
             this.StartPosition = FormStartPosition.CenterScreen;
@@ -207,7 +264,6 @@ namespace aplicacionSockets
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 48f));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 52f));
 
-            // Fila 0: Modos
             FlowLayoutPanel pnlModos = new FlowLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -221,7 +277,7 @@ namespace aplicacionSockets
             btnClasico.Click += async (s, e) =>
             {
                 lblModoActivo.Text = "MODO CLÁSICO · Juntá insignias por categoría";
-                await EnviarAsync("recurso=juego!accion=iniciar!modo=clasico");
+                await EnviarComandoAsync("juego", "iniciar", new Dictionary<string, string> { ["modo"] = "clasico" });
             };
 
             Button btnExamen = CrearBoton("Modo Examen (5 al azar)", colorCian, Color.White);
@@ -229,14 +285,14 @@ namespace aplicacionSockets
             btnExamen.Click += async (s, e) =>
             {
                 lblModoActivo.Text = "MODO EXAMEN · Aprobás con 60% o más";
-                await EnviarAsync("recurso=juego!accion=iniciar!modo=examen");
+                await EnviarComandoAsync("juego", "iniciar", new Dictionary<string, string> { ["modo"] = "examen" });
             };
 
             Button btnTerminar = CrearBoton("Terminar partida", Color.White, colorRojo);
             btnTerminar.FlatAppearance.BorderSize = 1;
             btnTerminar.FlatAppearance.BorderColor = Color.FromArgb(252, 165, 165);
             btnTerminar.Margin = new Padding(0, 0, 14, 4);
-            btnTerminar.Click += async (s, e) => await EnviarAsync("recurso=juego!accion=terminar");
+            btnTerminar.Click += async (s, e) => await EnviarComandoAsync("juego", "terminar");
 
             lblModoActivo = new Label
             {
@@ -249,7 +305,6 @@ namespace aplicacionSockets
 
             pnlModos.Controls.AddRange(new Control[] { btnClasico, btnExamen, btnTerminar, lblModoActivo });
 
-            // Fila 1: Banner feedback
             lblFeedback = new Label
             {
                 Dock = DockStyle.Fill,
@@ -264,7 +319,6 @@ namespace aplicacionSockets
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
             };
 
-            // Fila 2: Tarjeta pregunta
             Panel pnlPregunta = new Panel
             {
                 Dock = DockStyle.Fill,
@@ -295,7 +349,6 @@ namespace aplicacionSockets
             pnlPregunta.Controls.Add(lblPregunta);
             pnlPregunta.Controls.Add(lblCategoria);
 
-            // Fila 3: Grilla 2x2 de opciones responsiva
             TableLayoutPanel gridOpciones = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -328,7 +381,11 @@ namespace aplicacionSockets
                 };
                 btnOpciones[i].FlatAppearance.BorderColor = Color.FromArgb(203, 213, 225);
                 btnOpciones[i].FlatAppearance.BorderSize = 1;
-                btnOpciones[i].Click += async (s, e) => await EnviarAsync("recurso=juego!accion=responder!respuesta=" + opcion);
+                btnOpciones[i].Click += async (s, e) =>
+                    await EnviarComandoAsync("juego", "responder", new Dictionary<string, string>
+                    {
+                        ["respuesta"] = opcion.ToString()
+                    });
                 gridOpciones.Controls.Add(btnOpciones[i], i % 2, i / 2);
             }
 
@@ -432,21 +489,21 @@ namespace aplicacionSockets
             btnAlta.Margin = new Padding(0, 0, 10, 0);
             btnAlta.Click += async (s, e) =>
             {
-                string cmd = string.Format(
-                    "recurso=pregunta!accion=alta!enunciado={0}/correcta={1}/inc1={2}/inc2={3}/inc3={4}/categoria={5}/dificultad={6}",
-                    txtEnunciado.Text.Trim(),
-                    txtCorrecta.Text.Trim(),
-                    txtInc1.Text.Trim(),
-                    txtInc2.Text.Trim(),
-                    txtInc3.Text.Trim(),
-                    cmbCategoria.SelectedItem.ToString(),
-                    chkDificil.Checked.ToString().ToLower()
-                );
-                await EnviarAsync(cmd);
+                string categoria = cmbCategoria.SelectedItem?.ToString() ?? "historia";
+                await EnviarComandoAsync("pregunta", "alta", new Dictionary<string, string>
+                {
+                    ["enunciado"] = txtEnunciado.Text.Trim(),
+                    ["correcta"] = txtCorrecta.Text.Trim(),
+                    ["inc1"] = txtInc1.Text.Trim(),
+                    ["inc2"] = txtInc2.Text.Trim(),
+                    ["inc3"] = txtInc3.Text.Trim(),
+                    ["categoria"] = categoria,
+                    ["dificultad"] = chkDificil.Checked ? "true" : "false"
+                });
             };
 
             Button btnListar = CrearBoton("Actualizar lista", colorPrimario, Color.White);
-            btnListar.Click += async (s, e) => await EnviarAsync("recurso=pregunta!accion=listar");
+            btnListar.Click += async (s, e) => await EnviarComandoAsync("pregunta", "listar");
 
             filaAcciones.Controls.AddRange(new Control[] { cmbCategoria, chkDificil, btnAlta, btnListar });
             form.Controls.Add(filaAcciones, 1, 4);
@@ -494,19 +551,19 @@ namespace aplicacionSockets
             };
 
             Button btnInsignias = CrearBoton("Mis Insignias", colorPrimario, Color.White);
-            btnInsignias.Click += async (s, e) => await EnviarAsync("recurso=reporte!accion=insignias");
+            btnInsignias.Click += async (s, e) => await EnviarComandoAsync("reporte", "insignias");
 
             Button btnPartidas = CrearBoton("Mis Partidas", colorPrimario, Color.White);
-            btnPartidas.Click += async (s, e) => await EnviarAsync("recurso=reporte!accion=partidas");
+            btnPartidas.Click += async (s, e) => await EnviarComandoAsync("reporte", "partidas");
 
             Button btnMejores = CrearBoton("Top 5 Mejores", colorCian, Color.White);
-            btnMejores.Click += async (s, e) => await EnviarAsync("recurso=reporte!accion=preguntas");
+            btnMejores.Click += async (s, e) => await EnviarComandoAsync("reporte", "preguntas");
 
             Button btnPeores = CrearBoton("Top 5 Peores", colorAmbar, Color.White);
-            btnPeores.Click += async (s, e) => await EnviarAsync("recurso=reporte!accion=peores");
+            btnPeores.Click += async (s, e) => await EnviarComandoAsync("reporte", "peores");
 
             Button btnRanking = CrearBoton("Ranking Jugadores", colorVerde, Color.White);
-            btnRanking.Click += async (s, e) => await EnviarAsync("recurso=reporte!accion=ranking");
+            btnRanking.Click += async (s, e) => await EnviarComandoAsync("reporte", "ranking");
 
             foreach (Button b in new[] { btnInsignias, btnPartidas, btnMejores, btnPeores, btnRanking })
             {
@@ -548,7 +605,6 @@ namespace aplicacionSockets
             consolaPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
             consolaPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-            // Barra superior consola
             TableLayoutPanel barra = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -562,7 +618,7 @@ namespace aplicacionSockets
 
             Label lblLog = new Label
             {
-                Text = "Consola de protocolo (Socket TCP)",
+                Text = "Consola de protocolo (Socket TCP · NDJSON / Texto)",
                 ForeColor = colorSuave,
                 Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
                 AutoSize = true,
@@ -600,7 +656,6 @@ namespace aplicacionSockets
                 Margin = new Padding(0, 0, 0, 6)
             };
 
-            // Fila manual abajo
             TableLayoutPanel manual = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -623,7 +678,7 @@ namespace aplicacionSockets
                 if (e.KeyCode == Keys.Enter && !string.IsNullOrWhiteSpace(txtComandoManual.Text))
                 {
                     e.SuppressKeyPress = true;
-                    await EnviarAsync(txtComandoManual.Text.Trim());
+                    await EnviarLineaAsync(txtComandoManual.Text.Trim());
                     txtComandoManual.Clear();
                 }
             };
@@ -635,7 +690,7 @@ namespace aplicacionSockets
             {
                 if (!string.IsNullOrWhiteSpace(txtComandoManual.Text))
                 {
-                    await EnviarAsync(txtComandoManual.Text.Trim());
+                    await EnviarLineaAsync(txtComandoManual.Text.Trim());
                     txtComandoManual.Clear();
                 }
             };
@@ -689,35 +744,38 @@ namespace aplicacionSockets
             };
         }
 
-        private async void BtnConectar_Click(object sender, EventArgs e)
+        private async void BtnConectar_Click(object? sender, EventArgs e)
         {
             if (conectado)
             {
-                await EnviarAsync("desconectar");
+                string salirJson = JsonSerializer.Serialize(new RequestDesconexion(), JsonOpciones);
+                await EnviarLineaAsync(salirJson);
                 CerrarConexion();
                 return;
             }
 
             try
             {
-                int puerto = int.Parse(txtPuerto.Text.Trim());
+                if (!int.TryParse(txtPuerto.Text.Trim(), out int puerto) || puerto < 1 || puerto > 65535)
+                {
+                    Log("[ERROR] Puerto inválido.");
+                    return;
+                }
+
                 cliente = new TcpClient();
                 await cliente.ConnectAsync(txtHost.Text.Trim(), puerto);
                 stream = cliente.GetStream();
+                reader = new StreamReader(stream, new UTF8Encoding(false), detectEncodingFromByteOrderMarks: false, bufferSize: 4096, leaveOpen: true);
                 conectado = true;
+                nombreEnviado = false;
+
                 btnConectar.Text = "Desconectar";
                 btnConectar.BackColor = colorRojo;
                 lblEstado.Text = "● Conectado (" + txtNombre.Text.Trim() + ")";
                 lblEstado.ForeColor = Color.FromArgb(52, 211, 153);
-                Log("[CLIENTE] Conectado a " + txtHost.Text + ":" + puerto);
+                Log("[CLIENTE] Conectado a " + txtHost.Text.Trim() + ":" + puerto);
 
                 _ = Task.Run(() => EscucharServidorAsync());
-
-                await Task.Delay(200);
-                if (!string.IsNullOrWhiteSpace(txtNombre.Text))
-                {
-                    await EnviarAsync(txtNombre.Text.Trim());
-                }
             }
             catch (Exception ex)
             {
@@ -728,14 +786,25 @@ namespace aplicacionSockets
 
         private async Task EscucharServidorAsync()
         {
-            byte[] buffer = new byte[4096];
             try
             {
-                int leidos;
-                while (conectado && (leidos = await stream.ReadAsync(buffer, 0, buffer.Length)) > 0)
+                while (conectado && reader != null)
                 {
-                    string texto = Encoding.UTF8.GetString(buffer, 0, leidos);
-                    BeginInvoke(new Action(() => ProcesarRespuestaServidor(texto)));
+                    string? linea = await reader.ReadLineAsync();
+                    if (linea == null)
+                    {
+                        break;
+                    }
+                    if (string.IsNullOrWhiteSpace(linea))
+                    {
+                        continue;
+                    }
+
+                    string lineaCapturada = linea;
+                    if (!IsDisposed)
+                    {
+                        BeginInvoke(new Action(() => ProcesarLineaServidor(lineaCapturada)));
+                    }
                 }
             }
             catch
@@ -750,80 +819,131 @@ namespace aplicacionSockets
             }
         }
 
-        private void ProcesarRespuestaServidor(string textoBruto)
+        private void ProcesarLineaServidor(string lineaBruta)
         {
-            Log("[SERVIDOR]\r\n" + textoBruto.TrimEnd());
-
-            string limpio = LimpiarPromptMensaje(textoBruto);
-            if (string.IsNullOrWhiteSpace(limpio))
+            RespuestaServidor? respuesta = null;
+            try
             {
-                return;
-            }
-
-            if (limpio.IndexOf("Pregunta:", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                MostrarPreguntaEnUI(limpio);
-                return;
-            }
-
-            int idxFin = limpio.IndexOf("Juego terminado", StringComparison.OrdinalIgnoreCase);
-            if (idxFin >= 0)
-            {
-                string antes = limpio.Substring(0, idxFin).Trim();
-                string resumen = limpio.Substring(idxFin).Trim();
-                ActualizarFeedback(string.IsNullOrEmpty(antes) ? resumen : antes);
-                lblCategoria.Text = "PARTIDA FINALIZADA";
-                lblPregunta.Text = resumen;
-                HabilitarOpciones(false);
-                return;
-            }
-
-            if (limpio.Contains("No hay partida activa") || limpio.Contains("No hay juego activo"))
-            {
-                ActualizarFeedback(limpio);
-                lblCategoria.Text = "SIN PARTIDA ACTIVA";
-                lblPregunta.Text = limpio;
-                HabilitarOpciones(false);
-                return;
-            }
-
-            if (limpio.StartsWith("Pregunta #"))
-            {
-                txtListadoPreguntas.Text = limpio + Environment.NewLine + Environment.NewLine + txtListadoPreguntas.Text;
-                txtEnunciado.Clear();
-                txtCorrecta.Clear();
-                txtInc1.Clear();
-                txtInc2.Clear();
-                txtInc3.Clear();
-                return;
-            }
-
-            if (limpio.StartsWith("#") || limpio.Contains("No hay preguntas en la lista"))
-            {
-                txtListadoPreguntas.Text = limpio.Replace("\r\n", "\n").Replace("\n", Environment.NewLine);
-                return;
-            }
-
-            if (limpio.StartsWith("Insignias de ") || limpio.Contains("jugaste ") ||
-                limpio.StartsWith("===") || limpio.Contains("Todavía no hay"))
-            {
-                txtResultadoReporte.Text = limpio.Replace("\r\n", "\n").Replace("\n", Environment.NewLine);
-            }
-        }
-
-        private string LimpiarPromptMensaje(string texto)
-        {
-            string[] lineas = texto.Replace("\r", "").Split('\n');
-            StringBuilder sb = new StringBuilder();
-            foreach (string linea in lineas)
-            {
-                if (linea.Trim().Equals("Ingrese mensaje", StringComparison.OrdinalIgnoreCase))
+                if (lineaBruta.TrimStart().StartsWith("{"))
                 {
-                    continue;
+                    respuesta = JsonSerializer.Deserialize<RespuestaServidor>(lineaBruta, JsonOpciones);
                 }
-                sb.AppendLine(linea);
             }
-            return sb.ToString().Trim();
+            catch (JsonException)
+            {
+                respuesta = null;
+            }
+
+            if (respuesta == null)
+            {
+                Log("[SERVIDOR] " + lineaBruta);
+                return;
+            }
+
+            string codigo = respuesta.Codigo ?? "";
+            string tipo = respuesta.Tipo ?? "";
+            string mensaje = respuesta.Mensaje ?? "";
+
+            if (string.Equals(tipo, "prompt", StringComparison.OrdinalIgnoreCase))
+            {
+                if (string.Equals(codigo, "INGRESE_MENSAJE", StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+
+                Log("[SERVIDOR] " + mensaje);
+                if (string.Equals(codigo, "SOLICITAR_NOMBRE", StringComparison.OrdinalIgnoreCase)
+                    && !nombreEnviado
+                    && !string.IsNullOrWhiteSpace(txtNombre.Text))
+                {
+                    nombreEnviado = true;
+                    string jsonNombre = JsonSerializer.Serialize(
+                        new RequestNombre { Nombre = txtNombre.Text.Trim() }, JsonOpciones);
+                    _ = EnviarLineaAsync(jsonNombre);
+                }
+                return;
+            }
+
+            Log("[SERVIDOR · " + codigo + "]\r\n" + mensaje.TrimEnd());
+
+            if (!respuesta.Ok)
+            {
+                ActualizarFeedback("Error: " + mensaje, esError: true);
+                if (string.Equals(codigo, "SERVIDOR_LLENO", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(codigo, "TIMEOUT_INACTIVIDAD", StringComparison.OrdinalIgnoreCase))
+                {
+                    lblCategoria.Text = string.Equals(codigo, "SERVIDOR_LLENO", StringComparison.OrdinalIgnoreCase)
+                        ? "SERVIDOR LLENO"
+                        : "SESIÓN EXPIRADA";
+                    lblPregunta.Text = mensaje;
+                    HabilitarOpciones(false);
+                }
+                return;
+            }
+
+            if (string.Equals(tipo, "sistema", StringComparison.OrdinalIgnoreCase))
+            {
+                if (string.Equals(codigo, "SESION_INICIADA", StringComparison.OrdinalIgnoreCase))
+                {
+                    ActualizarFeedback("Sesión iniciada como " + txtNombre.Text.Trim() + ". Elegí un modo para jugar.");
+                }
+                return;
+            }
+
+            string recurso = (respuesta.Recurso ?? "").ToLowerInvariant();
+            string accion = (respuesta.Accion ?? "").ToLowerInvariant();
+
+            if (recurso == "reporte")
+            {
+                txtResultadoReporte.Text = NormalizarSaltos(mensaje);
+                return;
+            }
+
+            if (recurso == "pregunta")
+            {
+                if (accion == "alta")
+                {
+                    txtListadoPreguntas.Text = NormalizarSaltos(mensaje) + Environment.NewLine
+                        + Environment.NewLine + txtListadoPreguntas.Text;
+                    txtEnunciado.Clear();
+                    txtCorrecta.Clear();
+                    txtInc1.Clear();
+                    txtInc2.Clear();
+                    txtInc3.Clear();
+                    ActualizarFeedback(mensaje);
+                }
+                else if (accion == "listar")
+                {
+                    txtListadoPreguntas.Text = NormalizarSaltos(mensaje);
+                }
+                return;
+            }
+
+            if (recurso == "juego")
+            {
+                if (mensaje.IndexOf("Pregunta:", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    MostrarPreguntaEnUI(mensaje);
+                    return;
+                }
+
+                int idxFin = mensaje.IndexOf("Juego terminado", StringComparison.OrdinalIgnoreCase);
+                if (idxFin >= 0)
+                {
+                    string antes = mensaje.Substring(0, idxFin).Trim();
+                    string resumen = mensaje.Substring(idxFin).Trim();
+                    ActualizarFeedback(string.IsNullOrEmpty(antes) ? resumen : antes);
+                    lblCategoria.Text = "PARTIDA FINALIZADA";
+                    lblPregunta.Text = resumen;
+                    HabilitarOpciones(false);
+                    return;
+                }
+
+                ActualizarFeedback(mensaje);
+                lblCategoria.Text = "SIN PARTIDA ACTIVA";
+                lblPregunta.Text = mensaje;
+                HabilitarOpciones(false);
+            }
         }
 
         private void MostrarPreguntaEnUI(string bloque)
@@ -872,18 +992,18 @@ namespace aplicacionSockets
             HabilitarOpciones(true);
         }
 
-        private void ActualizarFeedback(string mensaje)
+        private void ActualizarFeedback(string mensaje, bool esError = false)
         {
             lblFeedback.Text = mensaje.Replace("\r\n", " ").Replace("\n", " ");
-            if (mensaje.Contains("¡Correcto!") || mensaje.Contains("APROBADO"))
-            {
-                lblFeedback.BackColor = Color.FromArgb(209, 250, 229);
-                lblFeedback.ForeColor = Color.FromArgb(6, 95, 70);
-            }
-            else if (mensaje.Contains("Incorrecto") || mensaje.Contains("DESAPROBADO") || mensaje.Contains("Error"))
+            if (esError || mensaje.Contains("Incorrecto") || mensaje.Contains("DESAPROBADO") || mensaje.Contains("Error"))
             {
                 lblFeedback.BackColor = Color.FromArgb(254, 226, 226);
                 lblFeedback.ForeColor = Color.FromArgb(153, 27, 27);
+            }
+            else if (mensaje.Contains("¡Correcto!") || mensaje.Contains("APROBADO") || mensaje.StartsWith("Pregunta #"))
+            {
+                lblFeedback.BackColor = Color.FromArgb(209, 250, 229);
+                lblFeedback.ForeColor = Color.FromArgb(6, 95, 70);
             }
             else
             {
@@ -901,7 +1021,18 @@ namespace aplicacionSockets
             }
         }
 
-        private async Task EnviarAsync(string mensaje)
+        private Task EnviarComandoAsync(string recurso, string accion, Dictionary<string, string>? parametros = null)
+        {
+            string json = JsonSerializer.Serialize(new RequestComando
+            {
+                Recurso = recurso,
+                Accion = accion,
+                Parametros = parametros
+            }, JsonOpciones);
+            return EnviarLineaAsync(json);
+        }
+
+        private async Task EnviarLineaAsync(string mensaje)
         {
             if (!conectado || stream == null)
             {
@@ -926,8 +1057,11 @@ namespace aplicacionSockets
         private void CerrarConexion()
         {
             conectado = false;
+            nombreEnviado = false;
+            try { reader?.Dispose(); } catch { }
             try { stream?.Close(); } catch { }
             try { cliente?.Close(); } catch { }
+            reader = null;
             stream = null;
             cliente = null;
             if (!IsDisposed && btnConectar != null)
@@ -940,10 +1074,14 @@ namespace aplicacionSockets
             }
         }
 
+        private static string NormalizarSaltos(string texto)
+        {
+            return texto.Replace("\r\n", "\n").Replace("\n", Environment.NewLine);
+        }
+
         private void Log(string linea)
         {
-            string normalizado = linea.Replace("\r\n", "\n").Replace("\n", Environment.NewLine);
-            txtConsola.AppendText(normalizado + Environment.NewLine);
+            txtConsola.AppendText(NormalizarSaltos(linea) + Environment.NewLine);
         }
     }
 }

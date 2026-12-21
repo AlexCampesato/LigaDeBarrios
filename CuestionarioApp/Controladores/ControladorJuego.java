@@ -3,6 +3,7 @@ package Controladores;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 import Contenedores.ContenedorHistorial;
 import Contenedores.ContenedorPreguntas;
@@ -11,6 +12,7 @@ import Modelos.Pregunta;
 import Parser.Mensaje;
 import Servicios.ServiceLocator;
 import Sesiones.Contexto;
+import validador.ValidadorException;
 import validador.ValidadorInt;
 
 public class ControladorJuego extends Controlador {
@@ -20,8 +22,8 @@ public class ControladorJuego extends Controlador {
 
     public ControladorJuego(ServiceLocator sl) {
         super(sl);
-        this.contenedor = (ContenedorPreguntas) getServiceLocator().obtener("preguntas");
-        this.historial = (ContenedorHistorial) getServiceLocator().obtener("historial");
+        this.contenedor = getServiceLocator().obtener("preguntas", ContenedorPreguntas.class);
+        this.historial = getServiceLocator().obtener("historial", ContenedorHistorial.class);
     }
 
     @Override
@@ -31,11 +33,15 @@ public class ControladorJuego extends Controlador {
             case "iniciar": {
                 String modo = "clasico";
                 String paramModo = mensajee.getParametro("modo");
-                if (paramModo != null && (paramModo.equalsIgnoreCase("examen") || paramModo.equalsIgnoreCase("clasico"))) {
-                    modo = paramModo.toLowerCase();
+                if (paramModo != null && !paramModo.trim().isEmpty()) {
+                    String limpio = paramModo.trim().toLowerCase(Locale.ROOT);
+                    if (!"examen".equals(limpio) && !"clasico".equals(limpio)) {
+                        throw new ValidadorException("Modo invalido. Opciones validas: clasico, examen");
+                    }
+                    modo = limpio;
                 }
 
-                List<Pregunta> seleccion = modo.equals("examen")
+                List<Pregunta> seleccion = "examen".equals(modo)
                         ? contenedor.obtenerAlAzar(5)
                         : contenedor.obtenerUnaPorCategoria();
 
@@ -58,13 +64,16 @@ public class ControladorJuego extends Controlador {
                 List<Pregunta> listaPreguntas = (List<Pregunta>) contexto.getAtributo("listaPreguntas");
                 List<String> insignias = (List<String>) contexto.getAtributo("insignias");
                 String modo = (String) contexto.getAtributo("modo");
+                Integer indiceObj = (Integer) contexto.getAtributo("indicePregunta");
+                Integer puntajeObj = (Integer) contexto.getAtributo("puntaje");
 
-                if (preguntaActual == null || opciones == null || listaPreguntas == null || insignias == null) {
+                if (preguntaActual == null || opciones == null || listaPreguntas == null
+                        || insignias == null || modo == null || indiceObj == null || puntajeObj == null) {
                     return "No hay partida activa. Escriba: recurso=juego!accion=iniciar";
                 }
 
-                int indicePregunta = (int) contexto.getAtributo("indicePregunta");
-                int puntaje = (int) contexto.getAtributo("puntaje");
+                int indicePregunta = indiceObj;
+                int puntaje = puntajeObj;
 
                 int numeroElegido = ValidadorInt.from(mensajee.getParametro("respuesta"))
                         .validarFormato()
@@ -81,7 +90,7 @@ public class ControladorJuego extends Controlador {
                     if ("clasico".equals(modo) && !insignias.contains(preguntaActual.getCategoria())) {
                         insignias.add(preguntaActual.getCategoria());
                     }
-                    feedback = "¡Correcto!\n\n";
+                    feedback = "Â¡Correcto!\n\n";
                 } else {
                     preguntaActual.registrarRespuesta(false);
                     feedback = "Incorrecto. La correcta era: " + preguntaActual.getRespuestaCorrecta() + "\n\n";
@@ -101,17 +110,18 @@ public class ControladorJuego extends Controlador {
                 List<Pregunta> listaPreguntas = (List<Pregunta>) contexto.getAtributo("listaPreguntas");
                 List<String> insignias = (List<String>) contexto.getAtributo("insignias");
                 String modo = (String) contexto.getAtributo("modo");
+                Integer indiceObj = (Integer) contexto.getAtributo("indicePregunta");
+                Integer puntajeObj = (Integer) contexto.getAtributo("puntaje");
 
-                if (listaPreguntas == null || insignias == null) {
+                if (listaPreguntas == null || insignias == null || modo == null
+                        || indiceObj == null || puntajeObj == null) {
                     return "No hay juego activo.";
                 }
 
-                int indicePregunta = (int) contexto.getAtributo("indicePregunta");
-                int puntaje = (int) contexto.getAtributo("puntaje");
-                return finalizarPartida(contexto, modo, indicePregunta, puntaje, insignias);
+                return finalizarPartida(contexto, modo, indiceObj, puntajeObj, insignias);
             }
             default:
-                return "Acción no reconocida. Opciones: iniciar, responder, terminar";
+                return "AcciÃ³n no reconocida. Opciones: iniciar, responder, terminar";
         }
     }
 
@@ -128,24 +138,26 @@ public class ControladorJuego extends Controlador {
 
         StringBuilder sb = new StringBuilder(prefijo);
         sb.append("[").append(pregunta.getCategoria()).append("] ")
-          .append("Pregunta: ").append(pregunta.getEnunciado()).append("\n");
+                .append("Pregunta: ").append(pregunta.getEnunciado()).append("\n");
         for (int i = 0; i < opciones.size(); i++) {
             sb.append(i + 1).append(") ").append(opciones.get(i)).append("\n");
         }
         return sb.toString();
     }
 
-    private String finalizarPartida(Contexto contexto, String modo, int respondidas, int aciertos, List<String> insignias) {
-        Partida partida = new Partida(contexto.getNombreCliente(), modo, respondidas, aciertos, aciertos * 10, insignias);
+    private String finalizarPartida(Contexto contexto, String modo, int respondidas,
+                                    int aciertos, List<String> insignias) {
+        Partida partida = new Partida(
+                contexto.getNombreCliente(), modo, respondidas, aciertos, aciertos * 10, insignias);
         historial.registrarPartida(partida);
 
-        contexto.setAtributo("modo", null);
-        contexto.setAtributo("listaPreguntas", null);
-        contexto.setAtributo("indicePregunta", null);
-        contexto.setAtributo("puntaje", null);
-        contexto.setAtributo("insignias", null);
-        contexto.setAtributo("preguntaActual", null);
-        contexto.setAtributo("opciones", null);
+        contexto.eliminarAtributo("modo");
+        contexto.eliminarAtributo("listaPreguntas");
+        contexto.eliminarAtributo("indicePregunta");
+        contexto.eliminarAtributo("puntaje");
+        contexto.eliminarAtributo("insignias");
+        contexto.eliminarAtributo("preguntaActual");
+        contexto.eliminarAtributo("opciones");
 
         return "Juego terminado. " + partida.toString();
     }

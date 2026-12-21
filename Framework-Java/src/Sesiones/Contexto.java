@@ -4,42 +4,52 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class Contexto {
-	//nombre como const porque lo usa el framework, resto de claves
-	//independientes de cada app con dicc comun
-    public static  String CLAVE_NOMBRE_CLIENTE = "nombreCliente";
 
-	private Map <String , Object> contextos;
-	
-	
-	public Contexto() {
-		contextos= new HashMap<>();
-		
-	}
-	
-	//setear nombre 
-	public void setNombreCliente(String nombre) {
-        contextos.put(CLAVE_NOMBRE_CLIENTE, nombre);
+    public static final String CLAVE_NOMBRE_CLIENTE = "nombreCliente";
+
+    private final Map<String, Object> contextos;
+
+    public Contexto() {
+        this.contextos = new HashMap<>();
     }
-	public String getNombreCliente() {
-		Object nombre = contextos.get(CLAVE_NOMBRE_CLIENTE);
-	    return nombre != null ? nombre.toString() : null;
-	    }
 
-	
-	
-	public void setAtributo(String clave, Object valor) {
-		contextos.put(clave, valor);
-		
-	}
-	//Devuelve valor segun la clave 
-	public Object getAtributo(String clave) {
-		return contextos.get(clave);
-	}
-	
-	
-	public void limpiarContexto() {
-		contextos.clear();
-	}
+    public void setNombreCliente(String nombre) {
+        if (nombre == null || nombre.isBlank()) {
+            throw new IllegalArgumentException("El nombre del cliente no puede estar vacio.");
+        }
+        contextos.put(CLAVE_NOMBRE_CLIENTE, nombre.trim());
+    }
+
+    public String getNombreCliente() {
+        Object nombre = contextos.get(CLAVE_NOMBRE_CLIENTE);
+        return nombre != null ? nombre.toString() : null;
+    }
+
+    public void setAtributo(String clave, Object valor) {
+        if (clave == null || clave.isBlank()) {
+            throw new IllegalArgumentException("La clave del atributo no puede estar vacia.");
+        }
+        if (valor == null) {
+            contextos.remove(clave);
+        } else {
+            contextos.put(clave, valor);
+        }
+    }
+
+    public Object getAtributo(String clave) {
+        if (clave == null) {
+            return null;
+        }
+        return contextos.get(clave);
+    }
+
+    public void eliminarAtributo(String clave) {
+        if (clave != null) {
+            contextos.remove(clave);
+        }
+    }
+
+    public void limpiarContexto() {
+        contextos.clear();
+    }
 }
-
-    

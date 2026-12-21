@@ -1,14 +1,56 @@
 package Parser;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+
 public class Mensaje {
     private final String recurso;
     private final String accion;
-    private final String[] parametros;
+    private final Map<String, String> parametros;
+
+    public Mensaje(String recurso, String accion, Map<String, String> parametros) {
+        this.recurso = recurso != null ? recurso.trim().toLowerCase(Locale.ROOT) : "";
+        this.accion = accion != null ? accion.trim().toLowerCase(Locale.ROOT) : "";
+
+        Map<String, String> copia = new LinkedHashMap<>();
+        if (parametros != null) {
+            for (Map.Entry<String, String> entry : parametros.entrySet()) {
+                if (entry.getKey() == null || entry.getValue() == null) {
+                    continue;
+                }
+                String clave = entry.getKey().trim().toLowerCase(Locale.ROOT);
+                if (!clave.isEmpty()) {
+                    copia.put(clave, entry.getValue());
+                }
+            }
+        }
+        this.parametros = Collections.unmodifiableMap(copia);
+    }
 
     public Mensaje(String recurso, String accion, String[] parametros) {
-        this.recurso = recurso != null ? recurso.trim().toLowerCase() : "";
-        this.accion = accion != null ? accion.trim().toLowerCase() : "";
-        this.parametros = parametros != null ? parametros : new String[0];
+        this(recurso, accion, parsearArrayLegacy(parametros));
+    }
+
+    private static Map<String, String> parsearArrayLegacy(String[] parametros) {
+        Map<String, String> mapa = new LinkedHashMap<>();
+        if (parametros == null) {
+            return mapa;
+        }
+        for (String param : parametros) {
+            if (param == null) {
+                continue;
+            }
+            String[] kv = param.split("=", 2);
+            if (kv.length == 2) {
+                String clave = kv[0].trim().toLowerCase(Locale.ROOT);
+                if (!clave.isEmpty()) {
+                    mapa.put(clave, kv[1].trim());
+                }
+            }
+        }
+        return mapa;
     }
 
     public String getRecurso() {
@@ -19,17 +61,31 @@ public class Mensaje {
         return accion;
     }
 
-    public String[] getParametros() {
+    public Map<String, String> getParametrosMap() {
         return parametros;
     }
 
-    public String getParametro(String clave) {
-        for (String param : parametros) {
-            String[] kv = param.split("=", 2);
-            if (kv.length == 2 && kv[0].trim().equalsIgnoreCase(clave)) {
-                return kv[1].trim();
-            }
+    public boolean tieneParametro(String clave) {
+        if (clave == null) {
+            return false;
         }
-        return null;
+        return parametros.containsKey(clave.trim().toLowerCase(Locale.ROOT));
+    }
+
+    public String getParametro(String clave) {
+        if (clave == null) {
+            return null;
+        }
+        return parametros.get(clave.trim().toLowerCase(Locale.ROOT));
+    }
+
+    @Deprecated
+    public String[] getParametros() {
+        String[] resultado = new String[parametros.size()];
+        int i = 0;
+        for (Map.Entry<String, String> entry : parametros.entrySet()) {
+            resultado[i++] = entry.getKey() + "=" + entry.getValue();
+        }
+        return resultado;
     }
 }

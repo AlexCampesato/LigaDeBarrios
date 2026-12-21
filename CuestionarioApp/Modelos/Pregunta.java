@@ -1,99 +1,152 @@
 package Modelos;
 
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 public class Pregunta {
-	
-    private  int id;
-    private String enunciado;
-    private String respuestaCorrecta;
-    private String creadaPor;
+
+    public static final List<String> CATEGORIAS = List.of("historia", "ciencia", "deporte", "geografia", "arte");
+
+    public record EstadisticasSnapshot(int aciertos, int fallos, double porcentajeAcierto) {
+        public int totalRespuestas() {
+            return aciertos + fallos;
+        }
+    }
+
+    private final int id;
+    private final String enunciado;
+    private final String respuestaCorrecta;
+    private final String creadaPor;
+    private final String[] respuestasIncorrectas;
+    private final String categoria;
+    private final boolean dificultad;
+
     private int aciertos;
     private int fallos;
-    private String[] respuestasIncorrectas;
-    private int puntaje; 
-	private int cuantasVecesSalio;
-	private boolean dificulad; //facil dificil 
-	private static List<String> CATEGORIAS = List.of("historia", "ciencia", "deporte", "geografia", "arte");
 
-	private  String categoria;
-
-
-    public Pregunta(int id, String enunciado, String respuestaCorrecta, String creadaPor, String []respuestasIncorrectas
-    		,String categoria, boolean dificultad ) {
-    	 if(respuestasIncorrectas == null || respuestasIncorrectas.length != 3){
-        	 throw new IllegalArgumentException("Se necesitan 3 respuestas incorrectas");
+    public Pregunta(int id, String enunciado, String respuestaCorrecta, String creadaPor,
+                    String[] respuestasIncorrectas, String categoria, boolean dificultad) {
+        if (enunciado == null || enunciado.trim().isEmpty()) {
+            throw new IllegalArgumentException("El enunciado no puede estar vacio.");
         }
-    	 if (categoria == null || !CATEGORIAS.contains(categoria.trim().toLowerCase())) {
-     		throw new IllegalArgumentException("Categoria invalida. Use: " + CATEGORIAS);
-     	}
-    	this.id = id;
-        this.enunciado = enunciado;
-        this.respuestaCorrecta = respuestaCorrecta;
-        this.creadaPor = creadaPor;
+        if (respuestaCorrecta == null || respuestaCorrecta.trim().isEmpty()) {
+            throw new IllegalArgumentException("La respuesta correcta no puede estar vacia.");
+        }
+        if (creadaPor == null || creadaPor.trim().isEmpty()) {
+            throw new IllegalArgumentException("El autor de la pregunta no puede estar vacio.");
+        }
+        if (respuestasIncorrectas == null || respuestasIncorrectas.length != 3) {
+            throw new IllegalArgumentException("Se necesitan exactamente 3 respuestas incorrectas.");
+        }
+        if (categoria == null || !CATEGORIAS.contains(categoria.trim().toLowerCase(Locale.ROOT))) {
+            throw new IllegalArgumentException("Categoria invalida. Use: " + CATEGORIAS);
+        }
+
+        String correctaLimpia = respuestaCorrecta.trim();
+        Set<String> opcionesUnicas = new HashSet<>();
+        opcionesUnicas.add(correctaLimpia.toLowerCase(Locale.ROOT));
+
+        String[] copiaIncorrectas = new String[3];
+        for (int i = 0; i < 3; i++) {
+            String inc = respuestasIncorrectas[i];
+            if (inc == null || inc.trim().isEmpty()) {
+                throw new IllegalArgumentException("La respuesta incorrecta #" + (i + 1) + " no puede estar vacia.");
+            }
+            String incLimpia = inc.trim();
+            if (!opcionesUnicas.add(incLimpia.toLowerCase(Locale.ROOT))) {
+                throw new IllegalArgumentException("Las respuestas no pueden repetirse entre si: '" + incLimpia + "'.");
+            }
+            copiaIncorrectas[i] = incLimpia;
+        }
+
+        this.id = id;
+        this.enunciado = enunciado.trim();
+        this.respuestaCorrecta = correctaLimpia;
+        this.creadaPor = creadaPor.trim();
+        this.respuestasIncorrectas = copiaIncorrectas;
+        this.categoria = categoria.trim().toLowerCase(Locale.ROOT);
+        this.dificultad = dificultad;
         this.aciertos = 0;
         this.fallos = 0;
-       	this.respuestasIncorrectas= respuestasIncorrectas;      
-    	this.categoria = categoria.trim().toLowerCase();
-    	this.dificulad= dificultad;
-    }  
-    
- // Suma un acierto o un fallo.
-
-    public synchronized void   registrarRespuesta(boolean esCorrecta) {
-    	  if (esCorrecta) {
- 	        aciertos++;
-	    } else {
-  	        fallos++;
-  	    }
     }
 
-	public static List<String> getCategorias() { return CATEGORIAS; }
-	public String getCategoria() { return categoria; }
-
-    
-	// Porcentaje de aciertos sobre el total de veces que se respondió
-    //calculos de cantidad y porcentaje  con syncronicen para varias conexiones 
-    public synchronized  double getPorcentajeAcierto() {
-        //  calcular (aciertos * 100.0) / total, cuidando división por 0 si total == 0
-    	int total = aciertos + fallos;
- 	    if (total == 0) {
- 	        return 0;
- 	    }
- 	    return aciertos * 100.0 / total;
-        
+    public synchronized void registrarRespuesta(boolean esCorrecta) {
+        if (esCorrecta) {
+            aciertos++;
+        } else {
+            fallos++;
+        }
     }
 
+    public synchronized EstadisticasSnapshot obtenerSnapshot() {
+        int total = aciertos + fallos;
+        double porcentaje = (total == 0) ? 0.0 : (aciertos * 100.0 / total);
+        return new EstadisticasSnapshot(aciertos, fallos, porcentaje);
+    }
 
-	// Compara la respuesta del jugador con la correcta, sin importar mayúsculas ni espaciosñ
-	public boolean esCorrecta(String respuesta) {
-	    if (respuesta == null) {
-	        return false;
-	    }
-	    return respuestaCorrecta.equalsIgnoreCase(respuesta.trim());
-	}
+    public static List<String> getCategorias() {
+        return CATEGORIAS;
+    }
 
-	
-	
-	public String[] getRespuestasIncorrectas() {
-	    return respuestasIncorrectas;
-	}
+    public String getCategoria() {
+        return categoria;
+    }
 
+    public boolean isDificil() {
+        return dificultad;
+    }
 
-    public int getId() { return id; }
-    public String getEnunciado() { return enunciado; }
-    public String getRespuestaCorrecta() { return respuestaCorrecta; }
-    public String getCreadaPor() { return creadaPor; }
-    public synchronized int getAciertos() { return aciertos; }
-    public synchronized int getFallos() { return fallos; }
+    public synchronized double getPorcentajeAcierto() {
+        int total = aciertos + fallos;
+        if (total == 0) {
+            return 0.0;
+        }
+        return aciertos * 100.0 / total;
+    }
 
-    //String.format("%.1f", ...) muestra el porcentaje con decimal, 66.7% en lugar de 66.66666666666667%
-	@Override
-	public String toString() {
-		return "#" + id + " - " + enunciado
-				+ " (creada por " + creadaPor + ", "
-				+ String.format("%.1f", getPorcentajeAcierto()) + "% de acierto)";
-	}
-	//name -> run -> server socker -> cliente acept -> socket -> comunicador socket  ->
+    public boolean esCorrecta(String respuesta) {
+        if (respuesta == null) {
+            return false;
+        }
+        return respuestaCorrecta.equalsIgnoreCase(respuesta.trim());
+    }
 
+    public String[] getRespuestasIncorrectas() {
+        return Arrays.copyOf(respuestasIncorrectas, respuestasIncorrectas.length);
+    }
+
+    public int getId() {
+        return id;
+    }
+
+    public String getEnunciado() {
+        return enunciado;
+    }
+
+    public String getRespuestaCorrecta() {
+        return respuestaCorrecta;
+    }
+
+    public String getCreadaPor() {
+        return creadaPor;
+    }
+
+    public synchronized int getAciertos() {
+        return aciertos;
+    }
+
+    public synchronized int getFallos() {
+        return fallos;
+    }
+
+    @Override
+    public String toString() {
+        EstadisticasSnapshot stats = obtenerSnapshot();
+        return "#" + id + " - " + enunciado
+                + " (creada por " + creadaPor + ", "
+                + String.format(Locale.US, "%.1f", stats.porcentajeAcierto()) + "% de acierto)";
+    }
 }

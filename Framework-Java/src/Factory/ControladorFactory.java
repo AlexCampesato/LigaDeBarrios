@@ -1,16 +1,25 @@
 package Factory;
-import Controladores.Controlador;
+
 import java.util.function.Supplier;
 
-public class ControladorFactory{
-    
-    private Supplier<Controlador> controladorSupplier;
+import Controladores.Controlador;
+
+public class ControladorFactory {
+
+    private final Supplier<Controlador> controladorSupplier;
 
     public ControladorFactory(Supplier<Controlador> controladorSupplier) {
+        if (controladorSupplier == null) {
+            throw new IllegalArgumentException("El supplier del controlador no puede ser null.");
+        }
         this.controladorSupplier = controladorSupplier;
-    }   
+    }
 
     public Controlador crear() {
-        return controladorSupplier.get(); // crea una nueva instancia del controlador utilizando el Supplier
+        Controlador controlador = controladorSupplier.get();
+        if (controlador == null) {
+            throw new IllegalStateException("El supplier devolvio un controlador null.");
+        }
+        return controlador;
     }
 }

@@ -1,31 +1,39 @@
 package Servicios;
-import java.util.HashMap;
+
 import java.util.Map;
 
 public class ServiceLocator {
 
-	// uno solo para toda la app
-	//Se inyecta en constructor de controllador- para que se obtengan servicios compartidos 
-	
-	private Map<String, Object> servicios;
+    // Uno solo para toda la app; inmutable para publicacion segura entre hilos
+    private final Map<String, Object> servicios;
 
-	//recibe el que arma el builder y guarda una copia:
     public ServiceLocator(Map<String, Object> servicios) {
-        this.servicios = new HashMap <>(servicios);
+        if (servicios == null) {
+            throw new IllegalArgumentException("El mapa de servicios no puede ser null.");
+        }
+        this.servicios = Map.copyOf(servicios);
     }
 
-
-    //recive clave de servicio y lo devuelve
     public Object obtener(String nombreServicio) {
-    	
-    	   Object servicio = servicios.get(nombreServicio);
-    	   
-    	    //if (servicio == null) {
-    	      //  throw new RuntimeException("Servicio no registrado: " + clave);
-    	    //}
-    	    return servicio;
-    	
-      
+        if (nombreServicio == null || nombreServicio.isBlank()) {
+            throw new IllegalArgumentException("El nombre del servicio no puede estar vacio.");
+        }
+        Object servicio = servicios.get(nombreServicio);
+        if (servicio == null) {
+            throw new IllegalArgumentException("Servicio no registrado: " + nombreServicio);
+        }
+        return servicio;
+    }
+
+    public <T> T obtener(String nombreServicio, Class<T> tipoEsperado) {
+        if (tipoEsperado == null) {
+            throw new IllegalArgumentException("El tipo esperado no puede ser null.");
+        }
+        Object servicio = obtener(nombreServicio);
+        if (!tipoEsperado.isInstance(servicio)) {
+            throw new IllegalStateException("El servicio '" + nombreServicio + "' no es de tipo "
+                    + tipoEsperado.getSimpleName() + " (es " + servicio.getClass().getSimpleName() + ").");
+        }
+        return tipoEsperado.cast(servicio);
     }
 }
-

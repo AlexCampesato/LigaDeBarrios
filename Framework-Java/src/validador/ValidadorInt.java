@@ -1,7 +1,8 @@
 package validador;
+
 public class ValidadorInt {
 
-    private String valor;
+    private final String valor;
 
     private ValidadorInt(String valor) {
         this.valor = valor;
@@ -12,37 +13,25 @@ public class ValidadorInt {
     }
 
     public ValidadorInt validarFormato() {
-
-        if (valor == null ) {
-            throw new ValidadorException(
-                    "El valor no puede estar vacio"
-            );
+        if (valor == null || valor.trim().isEmpty()) {
+            throw new ValidadorException("El valor no puede estar vacio");
         }
 
         try {
-            Integer.parseInt(valor);
+            Integer.parseInt(valor.trim());
         } catch (NumberFormatException error) {
-            throw new ValidadorException(
-                    "El valor debe ser un numero entero"
-            );
+            throw new ValidadorException("El valor debe ser un numero entero");
         }
 
         return this;
     }
 
-    public ValidadorInt validarRango(
-            int minimo,
-            int maximo) {
-
+    public ValidadorInt validarRango(int minimo, int maximo) {
         validarFormato();
 
-        int numero = Integer.parseInt(valor);
-
+        int numero = Integer.parseInt(valor.trim());
         if (numero < minimo || numero > maximo) {
-            throw new ValidadorException(
-                    "El numero debe estar entre "
-                    + minimo + " y " + maximo
-            );
+            throw new ValidadorException("El numero debe estar entre " + minimo + " y " + maximo);
         }
 
         return this;
@@ -50,6 +39,6 @@ public class ValidadorInt {
 
     public int obtenerValor() {
         validarFormato();
-        return Integer.parseInt(valor);
+        return Integer.parseInt(valor.trim());
     }
 }

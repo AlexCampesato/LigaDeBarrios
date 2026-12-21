@@ -1,7 +1,8 @@
 package validador;
+
 public class ValidadorDouble {
 
-    private String valor;
+    private final String valor;
 
     private ValidadorDouble(String valor) {
         this.valor = valor;
@@ -12,37 +13,28 @@ public class ValidadorDouble {
     }
 
     public ValidadorDouble validarFormato() {
-
-        if (valor == null ) {
-            throw new ValidadorException(
-                    "El valor no puede estar vacio"
-            );
+        if (valor == null || valor.trim().isEmpty()) {
+            throw new ValidadorException("El valor no puede estar vacio");
         }
 
         try {
-            Double.parseDouble(valor);
+            double numero = Double.parseDouble(valor.trim());
+            if (!Double.isFinite(numero)) {
+                throw new ValidadorException("El valor debe ser un numero decimal finito");
+            }
         } catch (NumberFormatException e) {
-            throw new ValidadorException(
-                    "El valor debe ser un numero decimal"
-            );
+            throw new ValidadorException("El valor debe ser un numero decimal");
         }
 
         return this;
     }
 
-    public ValidadorDouble validarRango(
-            double minimo,
-            double maximo) {
-
+    public ValidadorDouble validarRango(double minimo, double maximo) {
         validarFormato();
 
-        double numero = Double.parseDouble(valor);
-
+        double numero = Double.parseDouble(valor.trim());
         if (numero < minimo || numero > maximo) {
-            throw new ValidadorException(
-                    "El numero debe estar entre "
-                    + minimo + " y " + maximo
-            );
+            throw new ValidadorException("El numero debe estar entre " + minimo + " y " + maximo);
         }
 
         return this;
@@ -50,6 +42,6 @@ public class ValidadorDouble {
 
     public double obtenerValor() {
         validarFormato();
-        return Double.parseDouble(valor);
+        return Double.parseDouble(valor.trim());
     }
 }
