@@ -29,6 +29,12 @@ public class Pregunta {
 
     public Pregunta(int id, String enunciado, String respuestaCorrecta, String creadaPor,
                     String[] respuestasIncorrectas, String categoria, boolean dificultad) {
+        this(id, enunciado, respuestaCorrecta, creadaPor, respuestasIncorrectas, categoria, dificultad, 0, 0);
+    }
+
+    public Pregunta(int id, String enunciado, String respuestaCorrecta, String creadaPor,
+                    String[] respuestasIncorrectas, String categoria, boolean dificultad,
+                    int aciertosIniciales, int fallosIniciales) {
         if (enunciado == null || enunciado.trim().isEmpty()) {
             throw new IllegalArgumentException("El enunciado no puede estar vacio.");
         }
@@ -43,6 +49,9 @@ public class Pregunta {
         }
         if (categoria == null || !CATEGORIAS.contains(categoria.trim().toLowerCase(Locale.ROOT))) {
             throw new IllegalArgumentException("Categoria invalida. Use: " + CATEGORIAS);
+        }
+        if (aciertosIniciales < 0 || fallosIniciales < 0) {
+            throw new IllegalArgumentException("Los contadores de aciertos y fallos no pueden ser negativos.");
         }
 
         String correctaLimpia = respuestaCorrecta.trim();
@@ -69,8 +78,8 @@ public class Pregunta {
         this.respuestasIncorrectas = copiaIncorrectas;
         this.categoria = categoria.trim().toLowerCase(Locale.ROOT);
         this.dificultad = dificultad;
-        this.aciertos = 0;
-        this.fallos = 0;
+        this.aciertos = aciertosIniciales;
+        this.fallos = fallosIniciales;
     }
 
     public synchronized void registrarRespuesta(boolean esCorrecta) {

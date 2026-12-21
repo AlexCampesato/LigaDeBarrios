@@ -5,11 +5,11 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
-import Contenedores.ContenedorHistorial;
-import Contenedores.ContenedorPreguntas;
 import Modelos.Partida;
 import Modelos.Pregunta;
 import Parser.Mensaje;
+import Repositorios.RepositorioHistorial;
+import Repositorios.RepositorioPreguntas;
 import Servicios.ServiceLocator;
 import Sesiones.Contexto;
 import validador.ValidadorException;
@@ -17,13 +17,13 @@ import validador.ValidadorInt;
 
 public class ControladorJuego extends Controlador {
 
-    private final ContenedorPreguntas contenedor;
-    private final ContenedorHistorial historial;
+    private final RepositorioPreguntas contenedor;
+    private final RepositorioHistorial historial;
 
     public ControladorJuego(ServiceLocator sl) {
         super(sl);
-        this.contenedor = getServiceLocator().obtener("preguntas", ContenedorPreguntas.class);
-        this.historial = getServiceLocator().obtener("historial", ContenedorHistorial.class);
+        this.contenedor = getServiceLocator().obtener("preguntas", RepositorioPreguntas.class);
+        this.historial = getServiceLocator().obtener("historial", RepositorioHistorial.class);
     }
 
     @Override
@@ -86,13 +86,13 @@ public class ControladorJuego extends Controlador {
                 String feedback;
                 if (esCorrecta) {
                     puntaje++;
-                    preguntaActual.registrarRespuesta(true);
+                    contenedor.registrarRespuesta(preguntaActual.getId(), true);
                     if ("clasico".equals(modo) && !insignias.contains(preguntaActual.getCategoria())) {
                         insignias.add(preguntaActual.getCategoria());
                     }
                     feedback = "¡Correcto!\n\n";
                 } else {
-                    preguntaActual.registrarRespuesta(false);
+                    contenedor.registrarRespuesta(preguntaActual.getId(), false);
                     feedback = "Incorrecto. La correcta era: " + preguntaActual.getRespuestaCorrecta() + "\n\n";
                 }
 

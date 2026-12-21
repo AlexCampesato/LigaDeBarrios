@@ -10,8 +10,9 @@ import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 import Modelos.Pregunta;
+import Repositorios.RepositorioPreguntas;
 
-public class ContenedorPreguntas {
+public class ContenedorPreguntas implements RepositorioPreguntas {
 
     private record EntradaRanking(Pregunta pregunta, Pregunta.EstadisticasSnapshot stats) {
     }
@@ -48,6 +49,7 @@ public class ContenedorPreguntas {
         }
     }
 
+    @Override
     public List<Pregunta> listarPreguntas() {
         lock.readLock().lock();
         try {
@@ -55,6 +57,15 @@ public class ContenedorPreguntas {
         } finally {
             lock.readLock().unlock();
         }
+    }
+
+    @Override
+    public void registrarRespuesta(int preguntaId, boolean esCorrecta) {
+        Pregunta pregunta = buscarPorId(preguntaId);
+        if (pregunta == null) {
+            throw new IllegalArgumentException("Pregunta no encontrada: #" + preguntaId);
+        }
+        pregunta.registrarRespuesta(esCorrecta);
     }
 
     public String rankingCincoMejores() {

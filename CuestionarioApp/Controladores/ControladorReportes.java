@@ -1,8 +1,8 @@
 package Controladores;
 
-import Contenedores.ContenedorHistorial;
-import Contenedores.ContenedorPreguntas;
 import Parser.Mensaje;
+import Repositorios.RepositorioHistorial;
+import Repositorios.RepositorioPreguntas;
 import Servicios.ServiceLocator;
 import Sesiones.Contexto;
 import validador.ValidadorException;
@@ -10,13 +10,13 @@ import validador.ValidadorException;
 // Reportes del cuestionario: insignias, partidas jugadas y ranking de preguntas
 public class ControladorReportes extends Controlador {
 
-    private final ContenedorHistorial historial;
-    private final ContenedorPreguntas preguntas;
+    private final RepositorioHistorial historial;
+    private final RepositorioPreguntas preguntas;
 
     public ControladorReportes(ServiceLocator sl) {
         super(sl);
-        this.historial = getServiceLocator().obtener("historial", ContenedorHistorial.class);
-        this.preguntas = getServiceLocator().obtener("preguntas", ContenedorPreguntas.class);
+        this.historial = getServiceLocator().obtener("historial", RepositorioHistorial.class);
+        this.preguntas = getServiceLocator().obtener("preguntas", RepositorioPreguntas.class);
     }
 
     @Override

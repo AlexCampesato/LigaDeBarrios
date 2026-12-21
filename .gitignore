@@ -9,4 +9,5 @@ tmp/
 .classpath
 .project
 .settings/
+CuestionarioApp/config/db.properties
 

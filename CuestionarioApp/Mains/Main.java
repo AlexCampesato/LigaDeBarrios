@@ -9,24 +9,39 @@ import Controladores.ControladorJuego;
 import Controladores.ControladorPreguntas;
 import Controladores.ControladorReportes;
 import Parser.AutoDetectParser;
+import Persistencia.ConexionSqlServer;
+import Persistencia.ConfiguracionDB;
+import Persistencia.SqlServerRepositorioHistorial;
+import Persistencia.SqlServerRepositorioPreguntas;
+import Repositorios.RepositorioHistorial;
+import Repositorios.RepositorioPreguntas;
 import Servicios.ServiceLocator;
 
 public class Main {
     public static void main(String[] args) {
 
-        // Servicios compartidos, se crean una sola vez
-        ServiceLocator sl = new BuilderServiceLocator()
-                .agregar("historial", new ContenedorHistorial())
-                .agregar("preguntas", new ContenedorPreguntas())
-                .build();
+        ConfiguracionDB config = ConfiguracionDB.cargar();
+        RepositorioHistorial historial;
+        RepositorioPreguntas preguntas;
 
-        // Preguntas iniciales de prueba
-        ContenedorPreguntas preguntas = sl.obtener("preguntas", ContenedorPreguntas.class);
-        preguntas.agregarPregunta("¿Qué año es?", "2026", "Natali", new String[]{"2022", "2020", "2019"}, "historia", false);
-        preguntas.agregarPregunta("¿Cuál es el símbolo del agua?", "H2O", "Sistema", new String[]{"CO2", "O2", "NaCl"}, "ciencia", false);
-        preguntas.agregarPregunta("¿Cuántos jugadores tiene un equipo de fútbol?", "11", "Sistema", new String[]{"9", "10", "12"}, "deporte", false);
-        preguntas.agregarPregunta("¿Capital de Argentina?", "Buenos Aires", "Sistema", new String[]{"Córdoba", "Rosario", "Mendoza"}, "geografia", false);
-        preguntas.agregarPregunta("¿Quién pintó la Mona Lisa?", "Leonardo da Vinci", "Sistema", new String[]{"Picasso", "Van Gogh", "Dalí"}, "arte", false);
+        if (config.esSqlServer()) {
+            ConexionSqlServer conexion = new ConexionSqlServer(config);
+            conexion.verificarConexionYEsquema();
+            historial = new SqlServerRepositorioHistorial(conexion);
+            preguntas = new SqlServerRepositorioPreguntas(conexion);
+            System.out.println("[CuestionarioApp] Persistencia activa: SQL Server (" + config.getOrigen() + ")");
+        } else {
+            historial = new ContenedorHistorial();
+            preguntas = new ContenedorPreguntas();
+            cargarPreguntasDePrueba(preguntas);
+            System.out.println("[CuestionarioApp] Persistencia activa: MEMORIA ("
+                    + "defina CUESTIONARIO_DB_URL o CuestionarioApp/config/db.properties para usar SQL Server)");
+        }
+
+        ServiceLocator sl = new BuilderServiceLocator()
+                .agregar("historial", historial)
+                .agregar("preguntas", preguntas)
+                .build();
 
         OchurusApp app = new BuilderApp()
                 .controlador("pregunta", () -> new ControladorPreguntas(sl))
@@ -42,5 +57,13 @@ public class Main {
 
         Runtime.getRuntime().addShutdownHook(new Thread(app::detener, "ochurus-shutdown"));
         app.run();
+    }
+
+    private static void cargarPreguntasDePrueba(RepositorioPreguntas preguntas) {
+        preguntas.agregarPregunta("¿Qué año es?", "2026", "Natali", new String[]{"2022", "2020", "2019"}, "historia", false);
+        preguntas.agregarPregunta("¿Cuál es el símbolo del agua?", "H2O", "Sistema", new String[]{"CO2", "O2", "NaCl"}, "ciencia", false);
+        preguntas.agregarPregunta("¿Cuántos jugadores tiene un equipo de fútbol?", "11", "Sistema", new String[]{"9", "10", "12"}, "deporte", false);
+        preguntas.agregarPregunta("¿Capital de Argentina?", "Buenos Aires", "Sistema", new String[]{"Córdoba", "Rosario", "Mendoza"}, "geografia", false);
+        preguntas.agregarPregunta("¿Quién pintó la Mona Lisa?", "Leonardo da Vinci", "Sistema", new String[]{"Picasso", "Van Gogh", "Dalí"}, "arte", false);
     }
 }

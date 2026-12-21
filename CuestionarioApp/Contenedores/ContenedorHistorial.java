@@ -10,8 +10,9 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 import Modelos.Partida;
 import Modelos.Pregunta;
+import Repositorios.RepositorioHistorial;
 
-public class ContenedorHistorial {
+public class ContenedorHistorial implements RepositorioHistorial {
 
     private final List<Partida> partidas = new ArrayList<>();
     private final ReadWriteLock lock = new ReentrantReadWriteLock();

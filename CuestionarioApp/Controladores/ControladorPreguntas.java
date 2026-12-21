@@ -3,9 +3,9 @@ package Controladores;
 import java.util.List;
 import java.util.Locale;
 
-import Contenedores.ContenedorPreguntas;
 import Modelos.Pregunta;
 import Parser.Mensaje;
+import Repositorios.RepositorioPreguntas;
 import Servicios.ServiceLocator;
 import Sesiones.Contexto;
 import validador.ValidadorException;
@@ -13,11 +13,11 @@ import validador.ValidadorString;
 
 public class ControladorPreguntas extends Controlador {
 
-    private final ContenedorPreguntas contenedor;
+    private final RepositorioPreguntas contenedor;
 
     public ControladorPreguntas(ServiceLocator sl) {
         super(sl);
-        this.contenedor = getServiceLocator().obtener("preguntas", ContenedorPreguntas.class);
+        this.contenedor = getServiceLocator().obtener("preguntas", RepositorioPreguntas.class);
     }
 
     @Override

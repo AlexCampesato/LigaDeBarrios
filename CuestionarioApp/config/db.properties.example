@@ -1,0 +1,3 @@
+db.url=jdbc:sqlserver://localhost:1433;databaseName=CuestionarioDB;encrypt=true;trustServerCertificate=true;
+db.user=cuestionario_app
+db.password=TuClaveSegura123!
