@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -63,9 +66,10 @@ namespace aplicacionSockets
         }
 
         private TcpClient? cliente;
-        private NetworkStream? stream;
+        private Stream? stream;
         private StreamReader? reader;
         private bool conectado = false;
+        private bool usandoTlsActivo = false;
 
         private string? usuarioActual;
         private string? rolActual;
@@ -84,7 +88,10 @@ namespace aplicacionSockets
 
         private TextBox txtHost = null!;
         private TextBox txtPuerto = null!;
+        private CheckBox chkTls = null!;
+        private CheckBox chkAceptarCertDev = null!;
         private Button btnConectar = null!;
+        private Button btnHealth = null!;
         private Button btnLogout = null!;
         private Label lblEstado = null!;
 
@@ -208,12 +215,40 @@ namespace aplicacionSockets
                 Margin = new Padding(0)
             };
 
-            txtHost = new TextBox { Text = "127.0.0.1", Width = 120, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(4, 3, 14, 3) };
-            txtPuerto = new TextBox { Text = "8080", Width = 65, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(4, 3, 14, 3) };
+            txtHost = new TextBox { Text = "127.0.0.1", Width = 120, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(4, 3, 12, 3) };
+            txtPuerto = new TextBox { Text = "8080", Width = 62, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(4, 3, 12, 3) };
+
+            chkTls = new CheckBox
+            {
+                Text = "Usar TLS",
+                ForeColor = Color.FromArgb(203, 213, 225),
+                AutoSize = true,
+                Margin = new Padding(0, 5, 8, 0)
+            };
+            chkAceptarCertDev = new CheckBox
+            {
+                Text = "Cert. dev",
+                ForeColor = Color.FromArgb(148, 163, 184),
+                AutoSize = true,
+                Checked = true,
+                Enabled = false,
+                Margin = new Padding(0, 5, 12, 0)
+            };
+            chkTls.CheckedChanged += (s, e) => chkAceptarCertDev.Enabled = chkTls.Checked && !conectado;
 
             btnConectar = CrearBoton("Conectar", colorPrimario, Color.White);
-            btnConectar.Margin = new Padding(0, 0, 10, 0);
+            btnConectar.Margin = new Padding(0, 0, 8, 0);
             btnConectar.Click += BtnConectar_Click;
+
+            btnHealth = CrearBoton("Health", colorCian, Color.White);
+            btnHealth.Margin = new Padding(0, 0, 8, 0);
+            btnHealth.Click += async (s, e) =>
+            {
+                if (await AsegurarConexionAsync())
+                {
+                    await EnviarComandoAsync("sistema", "health");
+                }
+            };
 
             btnLogout = CrearBoton("Cerrar sesión", colorAmbar, Color.White);
             btnLogout.Margin = new Padding(0, 0, 0, 0);
@@ -224,7 +259,10 @@ namespace aplicacionSockets
             filaConexion.Controls.Add(txtHost);
             filaConexion.Controls.Add(CrearLabelHeader("Puerto:"));
             filaConexion.Controls.Add(txtPuerto);
+            filaConexion.Controls.Add(chkTls);
+            filaConexion.Controls.Add(chkAceptarCertDev);
             filaConexion.Controls.Add(btnConectar);
+            filaConexion.Controls.Add(btnHealth);
             filaConexion.Controls.Add(btnLogout);
 
             header.Controls.Add(filaTitulo, 0, 0);
@@ -1005,17 +1043,52 @@ namespace aplicacionSockets
                     return false;
                 }
 
+                string host = txtHost.Text.Trim();
                 cliente = new TcpClient();
-                await cliente.ConnectAsync(txtHost.Text.Trim(), puerto);
-                stream = cliente.GetStream();
+                await cliente.ConnectAsync(host, puerto);
+                NetworkStream netStream = cliente.GetStream();
+
+                if (chkTls.Checked)
+                {
+                    bool aceptarDev = chkAceptarCertDev.Checked;
+                    SslStream sslStream = new SslStream(
+                        netStream,
+                        leaveInnerStreamOpen: false,
+                        (sender, cert, chain, errors) =>
+                        {
+                            if (errors == SslPolicyErrors.None)
+                            {
+                                return true;
+                            }
+                            return aceptarDev && cert != null;
+                        });
+
+                    await sslStream.AuthenticateAsClientAsync(new SslClientAuthenticationOptions
+                    {
+                        TargetHost = host,
+                        EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13
+                    });
+                    stream = sslStream;
+                    usandoTlsActivo = true;
+                    Log("[CLIENTE] Conectado a " + host + ":" + puerto + " [TLS · " + sslStream.SslProtocol + "]");
+                }
+                else
+                {
+                    stream = netStream;
+                    usandoTlsActivo = false;
+                    Log("[CLIENTE] Conectado a " + host + ":" + puerto + " [TCP plano]");
+                }
+
                 reader = new StreamReader(stream, new UTF8Encoding(false), detectEncodingFromByteOrderMarks: false, bufferSize: 4096, leaveOpen: true);
                 conectado = true;
+                chkTls.Enabled = false;
+                chkAceptarCertDev.Enabled = false;
 
+                string sufijoTls = usandoTlsActivo ? " [TLS]" : "";
                 btnConectar.Text = "Desconectar";
                 btnConectar.BackColor = colorRojo;
-                lblEstado.Text = "● Conectado (sin sesión)";
+                lblEstado.Text = "● Conectado (sin sesión)" + sufijoTls;
                 lblEstado.ForeColor = Color.FromArgb(250, 204, 21);
-                Log("[CLIENTE] Conectado a " + txtHost.Text.Trim() + ":" + puerto);
 
                 _ = Task.Run(() => EscucharServidorAsync());
                 return true;
@@ -1140,6 +1213,17 @@ namespace aplicacionSockets
                 return;
             }
 
+            if (recurso == "sistema")
+            {
+                if (!tabs.Visible)
+                {
+                    lblAuthEstado.ForeColor = colorCian;
+                    lblAuthEstado.Text = mensaje;
+                }
+                ActualizarFeedback(mensaje);
+                return;
+            }
+
             if (recurso == "reporte")
             {
                 txtResultadoReporte.Text = NormalizarSaltos(mensaje);
@@ -1210,7 +1294,8 @@ namespace aplicacionSockets
                 tabs.Visible = true;
                 btnLogout.Visible = true;
 
-                lblEstado.Text = "● " + usuarioActual + " (" + rolActual + ")";
+                string sufijoTls = usandoTlsActivo ? " [TLS]" : "";
+                lblEstado.Text = "● " + usuarioActual + " (" + rolActual + ")" + sufijoTls;
                 lblEstado.ForeColor = Color.FromArgb(52, 211, 153);
 
                 string bienvenida = rolActual == "INVITADO"
@@ -1266,7 +1351,8 @@ namespace aplicacionSockets
 
             if (conectado)
             {
-                lblEstado.Text = "● Conectado (sin sesión)";
+                string sufijoTls = usandoTlsActivo ? " [TLS]" : "";
+                lblEstado.Text = "● Conectado (sin sesión)" + sufijoTls;
                 lblEstado.ForeColor = Color.FromArgb(250, 204, 21);
             }
         }
@@ -1405,6 +1491,7 @@ namespace aplicacionSockets
         private void CerrarConexion()
         {
             conectado = false;
+            usandoTlsActivo = false;
             try { reader?.Dispose(); } catch { }
             try { stream?.Close(); } catch { }
             try { cliente?.Close(); } catch { }
@@ -1415,6 +1502,8 @@ namespace aplicacionSockets
             if (!IsDisposed && btnConectar != null)
             {
                 LimpiarSesionUI();
+                chkTls.Enabled = true;
+                chkAceptarCertDev.Enabled = chkTls.Checked;
                 btnConectar.Text = "Conectar";
                 btnConectar.BackColor = colorPrimario;
                 lblEstado.Text = "● Desconectado";

@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.Properties;
 import java.util.Set;
 
+import Infraestructura.AppLogger;
 import Repositorios.RepositorioException;
 
 public class ConexionSqlServer {
@@ -74,9 +75,22 @@ public class ConexionSqlServer {
                                     + " en SQL Server. Ejecute CuestionarioApp/sql/01_schema_y_seed.sql y 02_etapa3_usuarios.sql en SSMS 22.");
                 }
             }
+            AppLogger.info("ConexionSqlServer.verificar", "Conexion y esquema SQL Server verificados correctamente");
         } catch (SQLException e) {
+            AppLogger.error("ConexionSqlServer.verificar", "Fallo al verificar conexion SQL Server: " + e.getMessage(), e);
             throw new RepositorioException(
                     "No se pudo conectar a SQL Server (" + config.getUrl() + "): " + e.getMessage(), e);
+        }
+    }
+
+    public boolean probarSalud() {
+        try (Connection conn = abrirConexion();
+             PreparedStatement ps = conn.prepareStatement("SELECT 1");
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next();
+        } catch (SQLException e) {
+            AppLogger.warn("ConexionSqlServer.probarSalud", "Chequeo de salud BD fallido: " + e.getMessage());
+            return false;
         }
     }
 }

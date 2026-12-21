@@ -3,12 +3,14 @@ package Controladores;
 import java.security.SecureRandom;
 import java.util.regex.Pattern;
 
+import Infraestructura.AppLogger;
 import Modelos.Rol;
 import Modelos.SesionUsuario;
 import Modelos.Usuario;
 import Parser.Mensaje;
 import Repositorios.RepositorioUsuarios;
 import Seguridad.Autorizador;
+import Seguridad.ControladorIntentosLogin;
 import Seguridad.PasswordHasher;
 import Servicios.ServiceLocator;
 import Sesiones.Contexto;
@@ -21,10 +23,26 @@ public class ControladorAuth extends Controlador {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final RepositorioUsuarios usuarios;
+    private final ControladorIntentosLogin intentosLogin;
 
     public ControladorAuth(ServiceLocator sl) {
+        this(sl, resolverIntentosDesdeLocator(sl));
+    }
+
+    public ControladorAuth(ServiceLocator sl, ControladorIntentosLogin intentosLogin) {
         super(sl);
         this.usuarios = getServiceLocator().obtener("usuarios", RepositorioUsuarios.class);
+        this.intentosLogin = (intentosLogin != null)
+                ? intentosLogin
+                : new ControladorIntentosLogin(5, 300, 300);
+    }
+
+    private static ControladorIntentosLogin resolverIntentosDesdeLocator(ServiceLocator sl) {
+        try {
+            return sl.obtener("intentosLogin", ControladorIntentosLogin.class);
+        } catch (IllegalArgumentException ignorada) {
+            return new ControladorIntentosLogin(5, 300, 300);
+        }
     }
 
     @Override
@@ -47,23 +65,28 @@ public class ControladorAuth extends Controlador {
     }
 
     private String registrar(Mensaje mensaje, Contexto contexto) {
+        String ip = contexto.getIpCliente();
         String username = validarUsername(mensaje.getParametro("username"));
         String password = validarPassword(mensaje.getParametro("password"));
 
         if (usuarios.existeUsername(username)) {
+            AppLogger.warn("ControladorAuth.registro", username, ip, "Intento de registro con username ya existente");
             throw new ValidadorException("El nombre de usuario ya existe: " + username);
         }
 
         String hash = PasswordHasher.hash(password);
         // El registro publico siempre crea cuentas con rol JUGADOR (nunca ADMIN)
         Usuario creado = usuarios.crear(username, hash, Rol.JUGADOR);
-        SesionUsuario sesion = SesionUsuario.paraUsuarioRegistrado(creado);
+        SesionUsuario sesion = SesionUsuario.paraUsuarioRegistrado(creado, Autorizador.ahora());
         guardarSesion(contexto, sesion);
 
+        AppLogger.info("ControladorAuth.registro", creado.getUsername(), ip,
+                "Cuenta registrada e inicio de sesion exitoso (rol=" + creado.getRol() + ")");
         return formatearAuthOk(sesion);
     }
 
     private String login(Mensaje mensaje, Contexto contexto) {
+        String ip = contexto.getIpCliente();
         String username = ValidadorString.from(mensaje.getParametro("username"))
                 .validarLongitud(3, 50)
                 .obtenerValor();
@@ -72,18 +95,36 @@ public class ControladorAuth extends Controlador {
             throw new ValidadorException("La contraseña no puede estar vacia.");
         }
 
+        try {
+            intentosLogin.verificarNoBloqueado(username, ip);
+        } catch (ValidadorException bloqueo) {
+            AppLogger.warn("ControladorAuth.login", username, ip, "Login rechazado por bloqueo temporal activo");
+            throw bloqueo;
+        }
+
         Usuario usuario = usuarios.buscarPorUsername(username);
         if (usuario == null || !PasswordHasher.verificar(password, usuario.getPasswordHash())) {
+            boolean recienBloqueado = intentosLogin.registrarFallo(username, ip);
+            if (recienBloqueado) {
+                AppLogger.warn("ControladorAuth.login", username, ip,
+                        "Credenciales invalidas: limite excedido, bloqueo temporal activado");
+            } else {
+                AppLogger.warn("ControladorAuth.login", username, ip, "Credenciales invalidas");
+            }
             throw new ValidadorException("Credenciales invalidas.");
         }
 
-        SesionUsuario sesion = SesionUsuario.paraUsuarioRegistrado(usuario);
+        intentosLogin.registrarExito(username, ip);
+        SesionUsuario sesion = SesionUsuario.paraUsuarioRegistrado(usuario, Autorizador.ahora());
         guardarSesion(contexto, sesion);
 
+        AppLogger.info("ControladorAuth.login", usuario.getUsername(), ip,
+                "Login exitoso (rol=" + usuario.getRol() + ")");
         return formatearAuthOk(sesion);
     }
 
     private String entrarComoInvitado(Mensaje mensaje, Contexto contexto) {
+        String ip = contexto.getIpCliente();
         String nombreParam = mensaje.getParametro("nombre");
         String nombreVisible;
         if (nombreParam == null || nombreParam.trim().isEmpty()) {
@@ -94,15 +135,19 @@ public class ControladorAuth extends Controlador {
                     .obtenerValor();
         }
 
-        SesionUsuario sesion = SesionUsuario.paraInvitado(nombreVisible);
+        SesionUsuario sesion = SesionUsuario.paraInvitado(nombreVisible, Autorizador.ahora());
         guardarSesion(contexto, sesion);
 
+        AppLogger.info("ControladorAuth.invitado", sesion.getUsername(), ip, "Ingreso en modo INVITADO");
         return formatearAuthOk(sesion);
     }
 
     private String logout(Contexto contexto) {
-        Autorizador.requerirSesion(contexto);
+        SesionUsuario sesion = Autorizador.requerirSesion(contexto);
+        String usuario = sesion.getUsername();
+        String ip = contexto.getIpCliente();
         contexto.limpiarContexto();
+        AppLogger.info("ControladorAuth.logout", usuario, ip, "Logout completado");
         return "LOGOUT_OK | Sesion de usuario cerrada.";
     }
 

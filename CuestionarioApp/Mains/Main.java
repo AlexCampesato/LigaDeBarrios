@@ -1,8 +1,14 @@
 package Mains;
 
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.function.Supplier;
+
 import App.OchurusApp;
 import Builder.BuilderApp;
 import Builder.BuilderServiceLocator;
+import Configuracion.ConfiguracionServidor;
 import Contenedores.ContenedorHistorial;
 import Contenedores.ContenedorPreguntas;
 import Contenedores.ContenedorUsuarios;
@@ -10,6 +16,8 @@ import Controladores.ControladorAuth;
 import Controladores.ControladorJuego;
 import Controladores.ControladorPreguntas;
 import Controladores.ControladorReportes;
+import Controladores.ControladorSistema;
+import Infraestructura.AppLogger;
 import Modelos.Rol;
 import Parser.AutoDetectParser;
 import Persistencia.ConexionSqlServer;
@@ -20,7 +28,10 @@ import Persistencia.SqlServerRepositorioUsuarios;
 import Repositorios.RepositorioHistorial;
 import Repositorios.RepositorioPreguntas;
 import Repositorios.RepositorioUsuarios;
+import Seguridad.Autorizador;
+import Seguridad.ControladorIntentosLogin;
 import Seguridad.PasswordHasher;
+import Seguridad.TlsConfigFactory;
 import Servicios.ServiceLocator;
 
 public class Main {
@@ -29,26 +40,44 @@ public class Main {
     public static final String ENV_ADMIN_PASSWORD = "CUESTIONARIO_ADMIN_PASSWORD";
 
     public static void main(String[] args) {
+        Instant inicioServidor = Instant.now();
 
-        ConfiguracionDB config = ConfiguracionDB.cargar();
+        ConfiguracionServidor serverConfig = ConfiguracionServidor.cargar();
+        AppLogger.configurar(Path.of(serverConfig.getLogsDir()), serverConfig.getLogsLevel());
+        AppLogger.info("Main.startup", "Configuracion del servidor cargada: " + serverConfig);
+
+        Autorizador.configurarTimeoutSesion(Duration.ofMinutes(serverConfig.getSessionTimeoutMinutes()));
+
+        ControladorIntentosLogin intentosLogin = new ControladorIntentosLogin(
+                serverConfig.getAuthMaxIntentosFallidos(),
+                serverConfig.getAuthVentanaSegundos(),
+                serverConfig.getAuthBloqueoSegundos());
+
+        ConfiguracionDB dbConfig = ConfiguracionDB.cargar();
         RepositorioHistorial historial;
         RepositorioPreguntas preguntas;
         RepositorioUsuarios usuarios;
+        Supplier<Boolean> chequeoSaludBd;
+        String modoPersistencia;
 
-        if (config.esSqlServer()) {
-            ConexionSqlServer conexion = new ConexionSqlServer(config);
+        if (dbConfig.esSqlServer()) {
+            ConexionSqlServer conexion = new ConexionSqlServer(dbConfig);
             conexion.verificarConexionYEsquema();
             historial = new SqlServerRepositorioHistorial(conexion);
             preguntas = new SqlServerRepositorioPreguntas(conexion);
             usuarios = new SqlServerRepositorioUsuarios(conexion);
-            System.out.println("[CuestionarioApp] Persistencia activa: SQL Server (" + config.getOrigen() + ")");
+            chequeoSaludBd = conexion::probarSalud;
+            modoPersistencia = "SQLSERVER";
+            AppLogger.info("Main.startup", "Persistencia activa: SQL Server (" + dbConfig.getOrigen() + ")");
         } else {
             historial = new ContenedorHistorial();
             preguntas = new ContenedorPreguntas();
             usuarios = new ContenedorUsuarios();
             cargarPreguntasDePrueba(preguntas);
-            System.out.println("[CuestionarioApp] Persistencia activa: MEMORIA ("
-                    + "defina CUESTIONARIO_DB_URL o CuestionarioApp/config/db.properties para usar SQL Server)");
+            chequeoSaludBd = () -> true;
+            modoPersistencia = "MEMORIA";
+            AppLogger.info("Main.startup", "Persistencia activa: MEMORIA "
+                    + "(configure CUESTIONARIO_DB_URL o CuestionarioApp/config/db.properties para usar SQL Server)");
         }
 
         asegurarAdminInicialDesdeEntorno(usuarios);
@@ -57,23 +86,40 @@ public class Main {
                 .agregar("historial", historial)
                 .agregar("preguntas", preguntas)
                 .agregar("usuarios", usuarios)
+                .agregar("intentosLogin", intentosLogin)
                 .build();
 
-        OchurusApp app = new BuilderApp()
-                .controlador("auth", () -> new ControladorAuth(sl))
+        BuilderApp builderApp = new BuilderApp()
+                .controlador("auth", () -> new ControladorAuth(sl, intentosLogin))
                 .controlador("pregunta", () -> new ControladorPreguntas(sl))
                 .controlador("juego", () -> new ControladorJuego(sl))
                 .controlador("reporte", () -> new ControladorReportes(sl))
+                .controlador("sistema", () -> new ControladorSistema(
+                        sl, modoPersistencia, serverConfig.isTlsEnabled(), chequeoSaludBd, inicioServidor))
                 .setParser(new AutoDetectParser())
                 .sinNombreInicial()
                 .usarSockets()
-                .setPuerto(8080)
-                .setMaxClientes(50)
-                .setColaEspera(20)
-                .setTimeoutClienteMs(300_000)
-                .build();
+                .setPuerto(serverConfig.getPuerto())
+                .setMaxClientes(serverConfig.getMaxClientes())
+                .setColaEspera(serverConfig.getColaEspera())
+                .setTimeoutClienteMs(serverConfig.getSocketTimeoutMs());
 
-        Runtime.getRuntime().addShutdownHook(new Thread(app::detener, "ochurus-shutdown"));
+        if (serverConfig.isTlsEnabled()) {
+            builderApp.conSSLContext(TlsConfigFactory.crearSSLContext(serverConfig));
+            AppLogger.info("Main.startup", "Transporte TLS habilitado (KeyStore: "
+                    + serverConfig.getTlsKeystorePath() + ")");
+        } else {
+            AppLogger.info("Main.startup", "Transporte TCP plano activo (habilite server.tls.enabled=true para TLS)");
+        }
+
+        OchurusApp app = builderApp.build();
+
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            AppLogger.info("Main.shutdown", "Deteniendo servidor Ochurus...");
+            app.detener();
+            AppLogger.cerrar();
+        }, "ochurus-shutdown"));
+
         app.run();
     }
 
@@ -86,13 +132,13 @@ public class Main {
         }
         String limpio = adminUser.trim();
         if (adminPass.length() < 6) {
-            System.err.println("[CuestionarioApp] Se ignoro " + ENV_ADMIN_USER
-                    + ": la contrasena en " + ENV_ADMIN_PASSWORD + " debe tener al menos 6 caracteres.");
+            AppLogger.warn("Main.bootstrapAdmin", limpio, "-",
+                    "Se ignoro " + ENV_ADMIN_USER + ": la contrasena debe tener al menos 6 caracteres.");
             return;
         }
         if (!usuarios.existeUsername(limpio)) {
             usuarios.crear(limpio, PasswordHasher.hash(adminPass), Rol.ADMIN);
-            System.out.println("[CuestionarioApp] Usuario ADMIN inicial creado: " + limpio);
+            AppLogger.info("Main.bootstrapAdmin", limpio, "-", "Usuario ADMIN inicial creado correctamente");
         }
     }
 

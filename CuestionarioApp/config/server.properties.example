@@ -1,0 +1,41 @@
+# ============================================================================
+# Plantilla de configuracion general del servidor CuestionarioApp (Etapa 4)
+# Copie este archivo a "server.properties" (ignorado por Git).
+# Cualquier valor puede sobreescribirse por variable de entorno:
+#   CUESTIONARIO_SERVER_PORT
+#   CUESTIONARIO_MAX_CLIENTES
+#   CUESTIONARIO_COLA_ESPERA
+#   CUESTIONARIO_SOCKET_TIMEOUT_MS
+#   CUESTIONARIO_TLS_ENABLED
+#   CUESTIONARIO_TLS_KEYSTORE_PATH
+#   CUESTIONARIO_TLS_KEYSTORE_PASSWORD
+#   CUESTIONARIO_AUTH_MAX_INTENTOS
+#   CUESTIONARIO_AUTH_VENTANA_SEG
+#   CUESTIONARIO_AUTH_BLOQUEO_SEG
+#   CUESTIONARIO_SESSION_TIMEOUT_MIN
+#   CUESTIONARIO_LOGS_DIR
+#   CUESTIONARIO_LOGS_LEVEL
+# ============================================================================
+
+# Red y ThreadPool
+server.port=8080
+server.maxClientes=50
+server.colaEspera=20
+server.socket.timeoutMs=300000
+
+# Transporte TLS/SSL (PKCS12)
+# Genere un certificado local ejecutando: CuestionarioApp\scripts\generar_certificado_dev.ps1
+server.tls.enabled=false
+server.tls.keystore.path=CuestionarioApp/config/cuestionario-dev.p12
+# Recomendado: definir por variable de entorno CUESTIONARIO_TLS_KEYSTORE_PASSWORD
+server.tls.keystore.password=CAMBIAR_POR_CLAVE_DEL_KEYSTORE
+
+# Hardening de autenticacion y sesiones
+server.auth.maxIntentosFallidos=5
+server.auth.ventanaSegundos=300
+server.auth.bloqueoSegundos=300
+server.session.timeoutMinutes=30
+
+# Observabilidad (logs estructurados rotativos)
+server.logs.dir=logs
+server.logs.level=INFO

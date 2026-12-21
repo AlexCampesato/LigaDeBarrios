@@ -37,3 +37,8 @@ C:\Users\Alexis\.gemini\antigravity\brain\a4851c4b-3813-4a34-8686-4656b7404018\s
 C:\Users\Alexis\.gemini\antigravity\brain\a4851c4b-3813-4a34-8686-4656b7404018\scratch\cs_build\aplicacionSockets.runtimeconfig.json
 C:\Users\Alexis\.gemini\antigravity\brain\a4851c4b-3813-4a34-8686-4656b7404018\scratch\cs_build\aplicacionSockets.dll
 C:\Users\Alexis\.gemini\antigravity\brain\a4851c4b-3813-4a34-8686-4656b7404018\scratch\cs_build\aplicacionSockets.pdb
+C:\Users\Alexis\.gemini\antigravity\brain\a4851c4b-3813-4a34-8686-4656b7404018\scratch\cs_build_etapa4\aplicacionSockets.exe
+C:\Users\Alexis\.gemini\antigravity\brain\a4851c4b-3813-4a34-8686-4656b7404018\scratch\cs_build_etapa4\aplicacionSockets.deps.json
+C:\Users\Alexis\.gemini\antigravity\brain\a4851c4b-3813-4a34-8686-4656b7404018\scratch\cs_build_etapa4\aplicacionSockets.runtimeconfig.json
+C:\Users\Alexis\.gemini\antigravity\brain\a4851c4b-3813-4a34-8686-4656b7404018\scratch\cs_build_etapa4\aplicacionSockets.dll
+C:\Users\Alexis\.gemini\antigravity\brain\a4851c4b-3813-4a34-8686-4656b7404018\scratch\cs_build_etapa4\aplicacionSockets.pdb

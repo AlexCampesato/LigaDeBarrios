@@ -5,6 +5,8 @@ import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -17,6 +19,10 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+
+import javax.net.ServerSocketFactory;
+import javax.net.ssl.SSLServerSocket;
+import javax.net.ssl.SSLSocket;
 
 import Builder.BuilderSesion;
 import Comunicadores.ComunicadorConsola;
@@ -43,6 +49,7 @@ public class OchurusApp implements Runnable {
     private final int timeoutClienteMs;
     private final int backlog;
     private final boolean requerirNombreInicial;
+    private final ServerSocketFactory serverSocketFactory;
 
     private volatile boolean ejecutando = true;
     private volatile ServerSocket servidorActivo;
@@ -84,6 +91,21 @@ public class OchurusApp implements Runnable {
                       int timeoutClienteMs,
                       int backlog,
                       boolean requerirNombreInicial) {
+        this(factories, parser, serializer, consola, puerto, maxClientes, colaEspera,
+                timeoutClienteMs, backlog, requerirNombreInicial, ServerSocketFactory.getDefault());
+    }
+
+    public OchurusApp(Map<String, ControladorFactory> factories,
+                      ProtocoloParser parser,
+                      ProtocoloSerializer serializer,
+                      boolean consola,
+                      int puerto,
+                      int maxClientes,
+                      int colaEspera,
+                      int timeoutClienteMs,
+                      int backlog,
+                      boolean requerirNombreInicial,
+                      ServerSocketFactory serverSocketFactory) {
         if (factories == null || factories.isEmpty()) {
             throw new IllegalArgumentException("Debe proveer al menos una factory de controlador.");
         }
@@ -108,6 +130,9 @@ public class OchurusApp implements Runnable {
         if (backlog < 1) {
             throw new IllegalArgumentException("backlog debe ser al menos 1.");
         }
+        if (serverSocketFactory == null) {
+            throw new IllegalArgumentException("El ServerSocketFactory no puede ser null.");
+        }
 
         this.factories = Map.copyOf(factories);
         this.parser = parser;
@@ -119,6 +144,7 @@ public class OchurusApp implements Runnable {
         this.timeoutClienteMs = timeoutClienteMs;
         this.backlog = backlog;
         this.requerirNombreInicial = requerirNombreInicial;
+        this.serverSocketFactory = serverSocketFactory;
     }
 
     @Override
@@ -178,10 +204,13 @@ public class OchurusApp implements Runnable {
                 new ThreadPoolExecutor.AbortPolicy());
         pool.allowCoreThreadTimeOut(true);
 
-        try (ServerSocket servidor = new ServerSocket(puerto, backlog)) {
+        try (ServerSocket servidor = serverSocketFactory.createServerSocket(puerto, backlog)) {
+            configurarProtocolosTlsSiAplica(servidor);
             this.servidorActivo = servidor;
+            String transporte = (servidor instanceof SSLServerSocket) ? "TLS" : "TCP";
             System.out.println("Servidor escuchando en el puerto " + puerto
-                    + " (maxClientes=" + maxClientes
+                    + " (transporte=" + transporte
+                    + ", maxClientes=" + maxClientes
                     + ", colaEspera=" + colaEspera
                     + ", timeoutMs=" + timeoutClienteMs + ")");
 
@@ -223,25 +252,50 @@ public class OchurusApp implements Runnable {
     }
 
     private void atenderCliente(Socket socket) {
-        try (ComunicadorSocket comunicador = new ComunicadorSocket(socket)) {
-            Sesion sesion = new BuilderSesion()
-                    .setComunicador(comunicador)
-                    .setParser(parser)
-                    .setSerializer(serializer)
-                    .setFactories(factories)
-                    .setRequerirNombreInicial(requerirNombreInicial)
-                    .build();
-            sesion.run();
+        try {
+            if (socket instanceof SSLSocket) {
+                ((SSLSocket) socket).startHandshake();
+            }
+            try (ComunicadorSocket comunicador = new ComunicadorSocket(socket)) {
+                Sesion sesion = new BuilderSesion()
+                        .setComunicador(comunicador)
+                        .setParser(parser)
+                        .setSerializer(serializer)
+                        .setFactories(factories)
+                        .setRequerirNombreInicial(requerirNombreInicial)
+                        .build();
+                sesion.run();
+            }
         } catch (Exception e) {
             System.err.println("[Ochurus] Error en sesion de cliente: " + e.getMessage());
-            e.printStackTrace(System.err);
         } finally {
             limpiarSocket(socket);
         }
     }
 
+    private void configurarProtocolosTlsSiAplica(ServerSocket servidor) {
+        if (servidor instanceof SSLServerSocket) {
+            SSLServerSocket sslServer = (SSLServerSocket) servidor;
+            Set<String> soportados = Set.of(sslServer.getSupportedProtocols());
+            List<String> habilitados = new ArrayList<>();
+            if (soportados.contains("TLSv1.3")) {
+                habilitados.add("TLSv1.3");
+            }
+            if (soportados.contains("TLSv1.2")) {
+                habilitados.add("TLSv1.2");
+            }
+            if (!habilitados.isEmpty()) {
+                sslServer.setEnabledProtocols(habilitados.toArray(new String[0]));
+            }
+        }
+    }
+
     private void rechazarYCerrar(Socket socket) {
         try {
+            socket.setSoTimeout(2_000);
+            if (socket instanceof SSLSocket) {
+                ((SSLSocket) socket).startHandshake();
+            }
             String payload = serializer.serializar(
                     Respuesta.error("SERVIDOR_LLENO", MENSAJE_SERVIDOR_LLENO)) + "\r\n";
             OutputStream out = socket.getOutputStream();

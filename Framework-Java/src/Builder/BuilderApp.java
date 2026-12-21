@@ -5,6 +5,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import javax.net.ServerSocketFactory;
+import javax.net.ssl.SSLContext;
+
 import App.OchurusApp;
 import Controladores.Controlador;
 import Factory.ControladorFactory;
@@ -27,6 +30,7 @@ public class BuilderApp {
     private int timeoutClienteMs = 300_000;
     private int backlog = 50;
     private boolean requerirNombreInicial = true;
+    private ServerSocketFactory serverSocketFactory;
 
     public BuilderApp usarConsola() {
         this.consolaDefault = true;
@@ -104,6 +108,21 @@ public class BuilderApp {
         return this;
     }
 
+    public BuilderApp setServerSocketFactory(ServerSocketFactory serverSocketFactory) {
+        if (serverSocketFactory == null) {
+            throw new IllegalArgumentException("El ServerSocketFactory no puede ser null.");
+        }
+        this.serverSocketFactory = serverSocketFactory;
+        return this;
+    }
+
+    public BuilderApp conSSLContext(SSLContext sslContext) {
+        if (sslContext == null) {
+            throw new IllegalArgumentException("El SSLContext no puede ser null.");
+        }
+        return setServerSocketFactory(sslContext.getServerSocketFactory());
+    }
+
     public BuilderApp controlador(String recurso, Supplier<Controlador> controladorSupplier) {
         if (recurso == null || recurso.isBlank()) {
             throw new IllegalArgumentException("El recurso no puede estar vacio.");
@@ -137,6 +156,10 @@ public class BuilderApp {
                 ? serializer
                 : (consolaDefault ? new TextoRespuestaSerializer() : new JsonRespuestaSerializer());
 
+        ServerSocketFactory factoryEfectiva = (serverSocketFactory != null)
+                ? serverSocketFactory
+                : ServerSocketFactory.getDefault();
+
         return new OchurusApp(
                 Map.copyOf(factories),
                 parser,
@@ -147,6 +170,7 @@ public class BuilderApp {
                 colaEspera,
                 timeoutClienteMs,
                 backlog,
-                requerirNombreInicial);
+                requerirNombreInicial,
+                factoryEfectiva);
     }
 }

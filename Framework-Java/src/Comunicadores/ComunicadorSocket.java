@@ -90,6 +90,14 @@ public class ComunicadorSocket implements Comunicador, AutoCloseable {
     }
 
     @Override
+    public String obtenerIpRemota() {
+        if (socket.getInetAddress() == null) {
+            return "desconocida";
+        }
+        return socket.getInetAddress().getHostAddress();
+    }
+
+    @Override
     public void close() throws IOException {
         if (!socket.isClosed()) {
             socket.close();

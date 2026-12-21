@@ -1,6 +1,8 @@
 package Modelos;
 
 import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Base64;
 
 public final class SesionUsuario {
@@ -12,8 +14,13 @@ public final class SesionUsuario {
     private final String username;
     private final Rol rol;
     private final String token;
+    private volatile Instant ultimaActividad;
 
     public SesionUsuario(Integer userId, String username, Rol rol, String token) {
+        this(userId, username, rol, token, Instant.now());
+    }
+
+    public SesionUsuario(Integer userId, String username, Rol rol, String token, Instant inicio) {
         if (username == null || username.trim().isEmpty()) {
             throw new IllegalArgumentException("El username de la sesion no puede estar vacio.");
         }
@@ -34,17 +41,26 @@ public final class SesionUsuario {
         this.username = username.trim();
         this.rol = rol;
         this.token = token;
+        this.ultimaActividad = (inicio != null) ? inicio : Instant.now();
     }
 
     public static SesionUsuario paraUsuarioRegistrado(Usuario usuario) {
+        return paraUsuarioRegistrado(usuario, Instant.now());
+    }
+
+    public static SesionUsuario paraUsuarioRegistrado(Usuario usuario, Instant ahora) {
         if (usuario == null) {
             throw new IllegalArgumentException("El usuario no puede ser null.");
         }
-        return new SesionUsuario(usuario.getId(), usuario.getUsername(), usuario.getRol(), generarToken());
+        return new SesionUsuario(usuario.getId(), usuario.getUsername(), usuario.getRol(), generarToken(), ahora);
     }
 
     public static SesionUsuario paraInvitado(String nombreVisible) {
-        return new SesionUsuario(null, nombreVisible, Rol.INVITADO, generarToken());
+        return paraInvitado(nombreVisible, Instant.now());
+    }
+
+    public static SesionUsuario paraInvitado(String nombreVisible, Instant ahora) {
+        return new SesionUsuario(null, nombreVisible, Rol.INVITADO, generarToken(), ahora);
     }
 
     private static String generarToken() {
@@ -67,6 +83,23 @@ public final class SesionUsuario {
 
     public String getToken() {
         return token;
+    }
+
+    public Instant getUltimaActividad() {
+        return ultimaActividad;
+    }
+
+    public void registrarActividad(Instant ahora) {
+        if (ahora != null) {
+            this.ultimaActividad = ahora;
+        }
+    }
+
+    public boolean estaExpirada(Duration timeout, Instant ahora) {
+        if (timeout == null || timeout.isZero() || timeout.isNegative() || ahora == null) {
+            return false;
+        }
+        return Duration.between(this.ultimaActividad, ahora).compareTo(timeout) >= 0;
     }
 
     public boolean esInvitado() {

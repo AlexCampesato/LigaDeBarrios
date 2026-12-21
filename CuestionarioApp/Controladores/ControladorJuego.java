@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
+import Infraestructura.AppLogger;
 import Modelos.Partida;
 import Modelos.Pregunta;
 import Modelos.SesionUsuario;
@@ -61,6 +62,8 @@ public class ControladorJuego extends Controlador {
                 contexto.setAtributo("insignias", new ArrayList<String>());
 
                 String avisoInvitado = sesion.esInvitado() ? " [Modo invitado: no guarda historial]" : "";
+                AppLogger.info("ControladorJuego.iniciar", sesion.getUsername(), contexto.getIpCliente(),
+                        "Partida iniciada (modo=" + modo + ", rol=" + sesion.getRol() + ", preguntas=" + seleccion.size() + ")");
                 return prepararSiguientePregunta(seleccion.get(0), contexto,
                         "Partida iniciada (modo " + modo + ")." + avisoInvitado + "\n");
             }
@@ -167,8 +170,12 @@ public class ControladorJuego extends Controlador {
         // Las partidas de INVITADO no se persisten ni acumulan historial/insignias personales
         if (sesion.esUsuarioRegistrado()) {
             historial.registrarPartida(partida);
+            AppLogger.info("ControladorJuego.finalizar", sesion.getUsername(), contexto.getIpCliente(),
+                    "Partida persistida (modo=" + modo + ", aciertos=" + aciertos + "/" + respondidas + ")");
             return "Juego terminado. " + partida.toString();
         }
+        AppLogger.info("ControladorJuego.finalizar", sesion.getUsername(), contexto.getIpCliente(),
+                "Partida de invitado finalizada sin persistencia (modo=" + modo + ", aciertos=" + aciertos + "/" + respondidas + ")");
         return "Juego terminado (modo invitado - partida no guardada). " + partida.toString();
     }
 

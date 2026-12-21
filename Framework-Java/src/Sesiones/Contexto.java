@@ -6,6 +6,7 @@ import java.util.Map;
 public class Contexto {
 
     public static final String CLAVE_NOMBRE_CLIENTE = "nombreCliente";
+    public static final String CLAVE_IP_CLIENTE = "ipCliente";
 
     private final Map<String, Object> contextos;
 
@@ -23,6 +24,17 @@ public class Contexto {
     public String getNombreCliente() {
         Object nombre = contextos.get(CLAVE_NOMBRE_CLIENTE);
         return nombre != null ? nombre.toString() : null;
+    }
+
+    public void setIpCliente(String ip) {
+        if (ip != null && !ip.isBlank()) {
+            contextos.put(CLAVE_IP_CLIENTE, ip.trim());
+        }
+    }
+
+    public String getIpCliente() {
+        Object ip = contextos.get(CLAVE_IP_CLIENTE);
+        return ip != null ? ip.toString() : "desconocida";
     }
 
     public void setAtributo(String clave, Object valor) {
@@ -50,6 +62,10 @@ public class Contexto {
     }
 
     public void limpiarContexto() {
+        Object ipPreservada = contextos.get(CLAVE_IP_CLIENTE);
         contextos.clear();
+        if (ipPreservada != null) {
+            contextos.put(CLAVE_IP_CLIENTE, ipPreservada);
+        }
     }
 }

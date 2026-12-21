@@ -51,6 +51,7 @@ public class Sesion implements Runnable {
         this.serializer = serializer;
         this.requerirNombreInicial = requerirNombreInicial;
         this.contexto = new Contexto();
+        this.contexto.setIpCliente(comunicador.obtenerIpRemota());
     }
 
     @Override

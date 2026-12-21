@@ -1,8 +1,12 @@
 package Interfaces;
 
 public interface Comunicador {
-	 public void Envia(String mensaje);
 
-	  public String Recibe();
-	}
+    void Envia(String mensaje);
 
+    String Recibe();
+
+    default String obtenerIpRemota() {
+        return "local";
+    }
+}

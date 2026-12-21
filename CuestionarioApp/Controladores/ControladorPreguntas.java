@@ -3,6 +3,7 @@ package Controladores;
 import java.util.List;
 import java.util.Locale;
 
+import Infraestructura.AppLogger;
 import Modelos.Pregunta;
 import Modelos.SesionUsuario;
 import Parser.Mensaje;
@@ -39,6 +40,8 @@ public class ControladorPreguntas extends Controlador {
 
                 Pregunta creada = contenedor.agregarPregunta(
                         enunciado, correcta, creadaPor, incorrectas, categoria, dificultad);
+                AppLogger.info("ControladorPreguntas.alta", creadaPor, contexto.getIpCliente(),
+                        "Pregunta #" + creada.getId() + " creada (categoria=" + creada.getCategoria() + ")");
                 return "Pregunta #" + creada.getId() + " creada por " + creadaPor;
             }
             case "editar": {
@@ -54,6 +57,8 @@ public class ControladorPreguntas extends Controlador {
 
                 Pregunta editada = contenedor.editarPregunta(
                         id, enunciado, correcta, incorrectas, categoria, dificultad);
+                AppLogger.info("ControladorPreguntas.editar", admin.getUsername(), contexto.getIpCliente(),
+                        "Pregunta #" + editada.getId() + " actualizada (categoria=" + editada.getCategoria() + ")");
                 return "Pregunta #" + editada.getId() + " actualizada por " + admin.getUsername();
             }
             case "borrar":
@@ -66,6 +71,8 @@ public class ControladorPreguntas extends Controlador {
                 if (!eliminada) {
                     throw new ValidadorException("No existe la pregunta #" + id + ".");
                 }
+                AppLogger.info("ControladorPreguntas.borrar", admin.getUsername(), contexto.getIpCliente(),
+                        "Pregunta #" + id + " eliminada");
                 return "Pregunta #" + id + " eliminada por " + admin.getUsername();
             }
             case "listar": {

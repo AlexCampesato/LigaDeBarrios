@@ -10,5 +10,10 @@ tmp/
 .project
 .settings/
 CuestionarioApp/config/db.properties
+CuestionarioApp/config/server.properties
+*.p12
+*.jks
+*.pfx
+logs/
 CuestionarioApp/config/db.properties.example
 
