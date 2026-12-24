@@ -35,6 +35,20 @@ public interface RepositorioPreguntas {
 
     List<Pregunta> listarPreguntas();
 
+    default List<Pregunta> listarPorCategoria(String categoria) {
+        if (!Pregunta.esCategoriaValida(categoria)) {
+            throw new IllegalArgumentException("Categoria invalida: " + categoria);
+        }
+        String cat = categoria.trim().toLowerCase(Locale.ROOT);
+        List<Pregunta> resultado = new ArrayList<>();
+        for (Pregunta p : listarPreguntas()) {
+            if (cat.equals(p.getCategoria())) {
+                resultado.add(p);
+            }
+        }
+        return resultado;
+    }
+
     void registrarRespuesta(int preguntaId, boolean esCorrecta);
 
     String rankingCincoMejores();

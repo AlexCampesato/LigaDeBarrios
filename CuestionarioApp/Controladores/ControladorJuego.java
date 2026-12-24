@@ -1,7 +1,9 @@
 package Controladores;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -15,11 +17,15 @@ import Modelos.Pregunta;
 import Modelos.ProgresoCategoria;
 import Modelos.ProgresoCategoria.ResultadoActualizacion;
 import Modelos.SesionUsuario;
+import Modelos.VistaPregunta;
+import Modelos.VistaPregunta.ResultadoPregunta;
 import Parser.Mensaje;
 import Repositorios.RepositorioHistorial;
 import Repositorios.RepositorioPreguntas;
 import Repositorios.RepositorioProgresoCategorias;
+import Repositorios.RepositorioVistasPreguntas;
 import Seguridad.Autorizador;
+import Servicios.SelectorPreguntas;
 import Servicios.ServiceLocator;
 import Sesiones.Contexto;
 import validador.ValidadorException;
@@ -29,21 +35,33 @@ public class ControladorJuego extends Controlador {
 
     private static final Gson GSON = new Gson();
     private static final String CLAVE_ULTIMO_RESULTADO = "ultimaPartidaConfirmada";
+    private static final String CLAVE_VISTAS_INVITADO = "vistasInvitado";
+    private static final int MAX_VISTAS_INVITADO = 50;
 
     private final RepositorioPreguntas contenedor;
     private final RepositorioHistorial historial;
     private final RepositorioProgresoCategorias progresoCategorias;
+    private final RepositorioVistasPreguntas vistasPreguntas;
 
     public ControladorJuego(ServiceLocator sl) {
         super(sl);
         this.contenedor = getServiceLocator().obtener("preguntas", RepositorioPreguntas.class);
         this.historial = getServiceLocator().obtener("historial", RepositorioHistorial.class);
         this.progresoCategorias = resolverProgresoDesdeLocator(sl);
+        this.vistasPreguntas = resolverVistasDesdeLocator(sl);
     }
 
     private static RepositorioProgresoCategorias resolverProgresoDesdeLocator(ServiceLocator sl) {
         try {
             return sl.obtener("progresoCategorias", RepositorioProgresoCategorias.class);
+        } catch (IllegalArgumentException ignorada) {
+            return null;
+        }
+    }
+
+    private static RepositorioVistasPreguntas resolverVistasDesdeLocator(ServiceLocator sl) {
+        try {
+            return sl.obtener("vistasPreguntas", RepositorioVistasPreguntas.class);
         } catch (IllegalArgumentException ignorada) {
             return null;
         }
@@ -69,6 +87,7 @@ public class ControladorJuego extends Controlador {
 
                 List<Pregunta> seleccion;
                 String categoriaElegida = null;
+                int nivelJugador = 0;
                 int dificultadObjetivo = Pregunta.DIFICULTAD_DEFECTO;
 
                 if ("categoria".equals(modo)) {
@@ -79,15 +98,18 @@ public class ControladorJuego extends Controlador {
                     categoriaElegida = paramCat.trim().toLowerCase(Locale.ROOT);
                     if (sesion.esUsuarioRegistrado() && progresoCategorias != null) {
                         ProgresoCategoria prog = progresoCategorias.obtenerProgreso(sesion.getUserId(), categoriaElegida);
+                        nivelJugador = prog.getNivelActual();
                         dificultadObjetivo = prog.getDificultadActual();
-                    } else {
-                        dificultadObjetivo = Pregunta.DIFICULTAD_DEFECTO;
                     }
-                    seleccion = contenedor.obtenerPorCategoriaYDificultad(categoriaElegida, dificultadObjetivo, 5);
+                    Map<Integer, VistaPregunta> vistas = obtenerVistasActuales(sesion, contexto, categoriaElegida);
+                    List<Pregunta> poolCategoria = contenedor.listarPorCategoria(categoriaElegida);
+                    seleccion = SelectorPreguntas.seleccionarParaCategoria(poolCategoria, nivelJugador, vistas);
                 } else if ("examen".equals(modo)) {
-                    seleccion = contenedor.obtenerAlAzar(5);
+                    Map<Integer, VistaPregunta> vistas = obtenerVistasActuales(sesion, contexto, null);
+                    seleccion = SelectorPreguntas.seleccionarParaExamen(contenedor.listarPreguntas(), vistas, 5);
                 } else {
-                    seleccion = contenedor.obtenerUnaPorCategoria();
+                    Map<Integer, VistaPregunta> vistas = obtenerVistasActuales(sesion, contexto, null);
+                    seleccion = SelectorPreguntas.seleccionarParaClasico(contenedor.listarPreguntas(), vistas);
                 }
 
                 if (seleccion.isEmpty()) {
@@ -102,6 +124,7 @@ public class ControladorJuego extends Controlador {
                 contexto.setAtributo("puntaje", 0);
                 contexto.setAtributo("insignias", new ArrayList<String>());
                 contexto.setAtributo("aciertosPorCategoria", new LinkedHashMap<String, Integer>());
+                contexto.setAtributo("resultadosPreguntas", new ArrayList<ResultadoPregunta>());
 
                 String avisoInvitado = sesion.esInvitado() ? " [Modo invitado: no guarda historial]" : "";
                 String detalleModo = "categoria".equals(modo)
@@ -154,6 +177,12 @@ public class ControladorJuego extends Controlador {
                 } else {
                     contenedor.registrarRespuesta(preguntaActual.getId(), false);
                     feedback = "Incorrecto. La correcta era: " + preguntaActual.getRespuestaCorrecta() + "\n\n";
+                }
+
+                List<ResultadoPregunta> resultadosPreguntas =
+                        (List<ResultadoPregunta>) contexto.getAtributo("resultadosPreguntas");
+                if (resultadosPreguntas != null) {
+                    resultadosPreguntas.add(new ResultadoPregunta(preguntaActual.getId(), esCorrecta));
                 }
 
                 indicePregunta++;
@@ -213,6 +242,8 @@ public class ControladorJuego extends Controlador {
     private String finalizarPartida(Contexto contexto, SesionUsuario sesion, String modo,
                                     int respondidas, int aciertos, List<String> insignias) {
         Map<String, Integer> aciertosPorCategoria = (Map<String, Integer>) contexto.getAtributo("aciertosPorCategoria");
+        List<ResultadoPregunta> resultadosPreguntas =
+                (List<ResultadoPregunta>) contexto.getAtributo("resultadosPreguntas");
 
         Partida partida = new Partida(
                 sesion.getUserId(),
@@ -230,6 +261,11 @@ public class ControladorJuego extends Controlador {
         String textoResultado;
         if (sesion.esUsuarioRegistrado()) {
             historial.registrarPartida(partida);
+
+            // Registro en lote (1 sola transaccion y conexion del pool) del historial antirrepeticion
+            if (vistasPreguntas != null && resultadosPreguntas != null && !resultadosPreguntas.isEmpty()) {
+                vistasPreguntas.registrarVistasLote(sesion.getUserId(), resultadosPreguntas, partida.getJugadaEn());
+            }
 
             List<String> subidasNivel = new ArrayList<>();
             if (progresoCategorias != null && aciertosPorCategoria != null) {
@@ -253,6 +289,10 @@ public class ControladorJuego extends Controlador {
                     : " | subidaNivel=" + String.join(", ", subidasNivel);
             textoResultado = "Juego terminado. " + partida.toString() + sufijoNivel;
         } else {
+            // Para INVITADO, guardar solo en memoria de sesion (ultimos 50 IDs) sin tocar SQL Server
+            if (resultadosPreguntas != null && !resultadosPreguntas.isEmpty()) {
+                registrarVistasInvitadoEnSesion(contexto, resultadosPreguntas, partida.getJugadaEn());
+            }
             AppLogger.info("ControladorJuego.finalizar", sesion.getUsername(), contexto.getIpCliente(),
                     "Partida de invitado finalizada sin persistencia (modo=" + modo + ", aciertos=" + aciertos + "/" + respondidas + ")");
             textoResultado = "Juego terminado (modo invitado - partida no guardada). " + partida.toString();
@@ -262,6 +302,49 @@ public class ControladorJuego extends Controlador {
                 true, false, sesion.esInvitado(), modo, respondidas, respondidas,
                 textoResultado, partida.getJugadaEn().toString()));
         return textoResultado;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<Integer, VistaPregunta> obtenerVistasActuales(SesionUsuario sesion, Contexto contexto,
+                                                              String categoriaOpcional) {
+        if (sesion.esUsuarioRegistrado()) {
+            return (vistasPreguntas != null)
+                    ? vistasPreguntas.obtenerVistasUsuario(sesion.getUserId(), categoriaOpcional)
+                    : Map.of();
+        }
+        Object obj = contexto.getAtributo(CLAVE_VISTAS_INVITADO);
+        if (obj instanceof Map<?, ?>) {
+            return (Map<Integer, VistaPregunta>) obj;
+        }
+        return Map.of();
+    }
+
+    @SuppressWarnings("unchecked")
+    private void registrarVistasInvitadoEnSesion(Contexto contexto, List<ResultadoPregunta> resultados, Instant momento) {
+        LinkedHashMap<Integer, VistaPregunta> mapa;
+        Object existente = contexto.getAtributo(CLAVE_VISTAS_INVITADO);
+        if (existente instanceof LinkedHashMap<?, ?>) {
+            mapa = (LinkedHashMap<Integer, VistaPregunta>) existente;
+        } else {
+            mapa = new LinkedHashMap<>();
+        }
+        for (ResultadoPregunta r : resultados) {
+            VistaPregunta previa = mapa.remove(r.getPreguntaId());
+            VistaPregunta nueva = (previa == null)
+                    ? new VistaPregunta(r.getPreguntaId(), 1, !r.isAcertada(), momento)
+                    : previa.conNuevaVista(r.isAcertada(), momento);
+            mapa.put(r.getPreguntaId(), nueva);
+        }
+        while (mapa.size() > MAX_VISTAS_INVITADO) {
+            Iterator<Integer> it = mapa.keySet().iterator();
+            if (it.hasNext()) {
+                it.next();
+                it.remove();
+            } else {
+                break;
+            }
+        }
+        contexto.setAtributo(CLAVE_VISTAS_INVITADO, mapa);
     }
 
     @SuppressWarnings("unchecked")
@@ -317,6 +400,7 @@ public class ControladorJuego extends Controlador {
         contexto.eliminarAtributo("puntaje");
         contexto.eliminarAtributo("insignias");
         contexto.eliminarAtributo("aciertosPorCategoria");
+        contexto.eliminarAtributo("resultadosPreguntas");
         contexto.eliminarAtributo("preguntaActual");
         contexto.eliminarAtributo("opciones");
     }

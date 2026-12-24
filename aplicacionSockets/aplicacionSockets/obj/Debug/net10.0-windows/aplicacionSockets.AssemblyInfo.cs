@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("aplicacionSockets")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+23f760950da79b9bc73754584abf7f019fdf9d19")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+d232cfa671592d4f5fd384c0cad8ae5a14fc17a7")]
 [assembly: System.Reflection.AssemblyProductAttribute("aplicacionSockets")]
 [assembly: System.Reflection.AssemblyTitleAttribute("aplicacionSockets")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

@@ -177,6 +177,30 @@ public class SqlServerRepositorioPreguntas implements RepositorioPreguntas {
     }
 
     @Override
+    public List<Pregunta> listarPorCategoria(String categoria) {
+        if (!Pregunta.esCategoriaValida(categoria)) {
+            throw new IllegalArgumentException("Categoria invalida: " + categoria);
+        }
+        String sql = "SELECT " + COLUMNAS_PREGUNTA
+                + " FROM dbo.preguntas WHERE LOWER(categoria) = LOWER(?) ORDER BY id ASC";
+        List<Pregunta> resultado = new ArrayList<>();
+
+        try (Connection conn = conexion.abrirConexion();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setString(1, categoria.trim().toLowerCase(Locale.ROOT));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    resultado.add(mapearPregunta(rs));
+                }
+            }
+            return resultado;
+        } catch (SQLException e) {
+            throw new RepositorioException("Error al listar preguntas por categoria en SQL Server.", e);
+        }
+    }
+
+    @Override
     public void registrarRespuesta(int preguntaId, boolean esCorrecta) {
         String sql = esCorrecta
                 ? "UPDATE dbo.preguntas SET aciertos = aciertos + 1 WHERE id = ?"

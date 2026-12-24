@@ -26,7 +26,8 @@ public class ConexionSqlServer {
 
     private static final String DRIVER_CLASS = "com.microsoft.sqlserver.jdbc.SQLServerDriver";
     private static final List<String> TABLAS_REQUERIDAS = List.of(
-            "preguntas", "partidas", "partida_insignias", "usuarios", "barrios", "usuario_categoria_progreso");
+            "preguntas", "partidas", "partida_insignias", "usuarios", "barrios",
+            "usuario_categoria_progreso", "usuario_pregunta_vista");
 
     private static final int TAMANIO_POOL_DEFECTO = 12;
     private static final int TIMEOUT_VALIDACION_SEG = 1;
@@ -244,7 +245,7 @@ public class ConexionSqlServer {
                 if (!tablasEncontradas.contains(requerida)) {
                     throw new RepositorioException(
                             "Falta la tabla dbo." + requerida
-                                    + " en SQL Server. Ejecute los scripts 01 a 06 en SSMS 22.");
+                                    + " en SQL Server. Ejecute los scripts 01 a 08 en SSMS 22.");
                 }
             }
             ultimoResultadoSalud = true;

@@ -16,6 +16,7 @@ import Contenedores.ContenedorHistorial;
 import Contenedores.ContenedorPreguntas;
 import Contenedores.ContenedorProgresoCategorias;
 import Contenedores.ContenedorUsuarios;
+import Contenedores.ContenedorVistasPreguntas;
 import Controladores.Controlador;
 import Controladores.ControladorAuth;
 import Controladores.ControladorBarrios;
@@ -35,12 +36,14 @@ import Persistencia.SqlServerRepositorioHistorial;
 import Persistencia.SqlServerRepositorioPreguntas;
 import Persistencia.SqlServerRepositorioProgresoCategorias;
 import Persistencia.SqlServerRepositorioUsuarios;
+import Persistencia.SqlServerRepositorioVistasPreguntas;
 import Repositorios.RepositorioBarrios;
 import Repositorios.RepositorioCopa;
 import Repositorios.RepositorioHistorial;
 import Repositorios.RepositorioPreguntas;
 import Repositorios.RepositorioProgresoCategorias;
 import Repositorios.RepositorioUsuarios;
+import Repositorios.RepositorioVistasPreguntas;
 import Seguridad.Autorizador;
 import Seguridad.ControladorIntentosLogin;
 import Seguridad.PasswordHasher;
@@ -74,6 +77,7 @@ public class Main {
         RepositorioBarrios barrios;
         RepositorioCopa copa;
         RepositorioProgresoCategorias progresoCategorias;
+        RepositorioVistasPreguntas vistasPreguntas;
         ConexionSqlServer conexionSqlServer = null;
         Supplier<Boolean> chequeoSaludBd;
         String modoPersistencia;
@@ -87,6 +91,7 @@ public class Main {
             barrios = new SqlServerRepositorioBarrios(conexionSqlServer);
             copa = new SqlServerRepositorioCopa(conexionSqlServer);
             progresoCategorias = new SqlServerRepositorioProgresoCategorias(conexionSqlServer);
+            vistasPreguntas = new SqlServerRepositorioVistasPreguntas(conexionSqlServer);
             chequeoSaludBd = conexionSqlServer::probarSalud;
             modoPersistencia = "SQLSERVER";
             AppLogger.info("Main.startup", "Persistencia activa: SQL Server (" + dbConfig.getOrigen() + ")");
@@ -98,6 +103,7 @@ public class Main {
             barrios = new ContenedorBarrios();
             copa = new ContenedorCopa(histMem, usuarios, barrios);
             progresoCategorias = new ContenedorProgresoCategorias();
+            vistasPreguntas = new ContenedorVistasPreguntas();
             cargarPreguntasDePrueba(preguntas);
             chequeoSaludBd = () -> true;
             modoPersistencia = "MEMORIA";
@@ -114,6 +120,7 @@ public class Main {
                 .agregar("barrios", barrios)
                 .agregar("copa", copa)
                 .agregar("progresoCategorias", progresoCategorias)
+                .agregar("vistasPreguntas", vistasPreguntas)
                 .agregar("intentosLogin", intentosLogin)
                 .build();
 

@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import Modelos.Barrio;
 import Modelos.DatosCopa.PosicionBarrio;
@@ -13,6 +14,8 @@ import Modelos.Pregunta;
 import Modelos.ProgresoCategoria.ResultadoActualizacion;
 import Modelos.Rol;
 import Modelos.Usuario;
+import Modelos.VistaPregunta;
+import Modelos.VistaPregunta.ResultadoPregunta;
 import Seguridad.PasswordHasher;
 import Servicios.VentanaCopa;
 
@@ -42,6 +45,7 @@ public class SqlServerSmokeTest {
         SqlServerRepositorioBarrios repoBarrios = new SqlServerRepositorioBarrios(conexion);
         SqlServerRepositorioCopa repoCopa = new SqlServerRepositorioCopa(conexion);
         SqlServerRepositorioProgresoCategorias repoProgreso = new SqlServerRepositorioProgresoCategorias(conexion);
+        SqlServerRepositorioVistasPreguntas repoVistas = new SqlServerRepositorioVistasPreguntas(conexion);
 
         String jugadorPrueba = "__smoke_test_user__";
         Integer idPreguntaCreada = null;
@@ -158,6 +162,19 @@ public class SqlServerSmokeTest {
             }
             System.out.println("[OK] Progreso por categoria verificado en SQL Server: " + updNivel.getNuevaInsignia());
 
+            // 3c. Antirrepeticion batch en dbo.usuario_pregunta_vista
+            Pregunta primeraMate = deMate.get(0);
+            repoVistas.registrarVistasLote(
+                    idUsuarioCreado,
+                    List.of(new ResultadoPregunta(primeraMate.getId(), false)),
+                    Instant.now());
+            Map<Integer, VistaPregunta> vistasMate = repoVistas.obtenerVistasUsuario(idUsuarioCreado, "matematica");
+            VistaPregunta vp = vistasMate.get(primeraMate.getId());
+            if (vp == null || vp.getVecesVista() != 1 || !vp.isFalladaUltimaVez()) {
+                throw new AssertionError("Error verificando registro batch en dbo.usuario_pregunta_vista.");
+            }
+            System.out.println("[OK] Antirrepeticion batch en dbo.usuario_pregunta_vista verificada.");
+
             // 4. Transaccion de partida vinculada a usuario_id + insignias
             Partida partida = new Partida(idUsuarioCreado, jugadorPrueba, "clasico", 5, 4, 40,
                     List.of("ciencia", "historia"));
@@ -186,7 +203,7 @@ public class SqlServerSmokeTest {
             }
             System.out.println("[OK] Copa semanal SQL Server verificada (barrios=" + rBarrios.size()
                     + ", jugadores=" + rJugs.size() + ", vecinos=" + rVecinos.size() + ").");
-            System.out.println("SMOKE TEST SQL SERVER (ETAPA 10 / CATEGORIAS Y PROGRESO) APROBADO.");
+            System.out.println("SMOKE TEST SQL SERVER (ETAPA 12 / ANTIRREPETICION) APROBADO.");
         } finally {
             try (Connection conn = conexion.abrirConexion()) {
                 if (idPreguntaCreada != null) {
