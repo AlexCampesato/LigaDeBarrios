@@ -15,6 +15,11 @@ public final class SesionUsuario {
     private final Rol rol;
     private final String token;
     private volatile Instant ultimaActividad;
+    private volatile Integer barrioId;
+    private volatile String barrioNombre;
+    private volatile String barrioEscudo;
+    private volatile String nombreVisible;
+    private volatile String avatar = Usuario.AVATAR_DEFECTO;
 
     public SesionUsuario(Integer userId, String username, Rol rol, String token) {
         this(userId, username, rol, token, Instant.now());
@@ -52,7 +57,14 @@ public final class SesionUsuario {
         if (usuario == null) {
             throw new IllegalArgumentException("El usuario no puede ser null.");
         }
-        return new SesionUsuario(usuario.getId(), usuario.getUsername(), usuario.getRol(), generarToken(), ahora);
+        SesionUsuario sesion = new SesionUsuario(
+                usuario.getId(), usuario.getUsername(), usuario.getRol(), generarToken(), ahora);
+        if (usuario.getBarrioId() != null) {
+            sesion.barrioId = usuario.getBarrioId();
+        }
+        sesion.nombreVisible = usuario.getNombreVisible();
+        sesion.avatar = usuario.getAvatar();
+        return sesion;
     }
 
     public static SesionUsuario paraInvitado(String nombreVisible) {
@@ -112,5 +124,52 @@ public final class SesionUsuario {
 
     public boolean esUsuarioRegistrado() {
         return rol != Rol.INVITADO && userId != null;
+    }
+
+    public Integer getBarrioId() {
+        return barrioId;
+    }
+
+    public String getBarrioNombre() {
+        return barrioNombre;
+    }
+
+    public String getBarrioEscudo() {
+        return barrioEscudo;
+    }
+
+    public boolean tieneBarrio() {
+        return barrioId != null;
+    }
+
+    public void asignarBarrio(Barrio barrio) {
+        if (barrio == null) {
+            return;
+        }
+        this.barrioId = barrio.getId();
+        this.barrioNombre = barrio.getNombre();
+        this.barrioEscudo = barrio.getEscudoClave();
+    }
+
+    public String getNombreVisible() {
+        return nombreVisible;
+    }
+
+    public String getNombreParaMostrar() {
+        return (nombreVisible != null && !nombreVisible.isEmpty()) ? nombreVisible : username;
+    }
+
+    public String getAvatar() {
+        return (avatar != null && !avatar.isEmpty()) ? avatar : Usuario.AVATAR_DEFECTO;
+    }
+
+    public void actualizarPerfil(String nuevoNombreVisible, String nuevoAvatar) {
+        this.nombreVisible = Usuario.normalizarNombreVisible(nuevoNombreVisible);
+        if (nuevoAvatar != null && !nuevoAvatar.trim().isEmpty()) {
+            if (!Usuario.esAvatarValido(nuevoAvatar)) {
+                throw new IllegalArgumentException("Avatar invalido: " + nuevoAvatar);
+            }
+            this.avatar = nuevoAvatar.trim().toLowerCase();
+        }
     }
 }

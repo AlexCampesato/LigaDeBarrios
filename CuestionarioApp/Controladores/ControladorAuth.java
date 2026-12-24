@@ -4,10 +4,12 @@ import java.security.SecureRandom;
 import java.util.regex.Pattern;
 
 import Infraestructura.AppLogger;
+import Modelos.Barrio;
 import Modelos.Rol;
 import Modelos.SesionUsuario;
 import Modelos.Usuario;
 import Parser.Mensaje;
+import Repositorios.RepositorioBarrios;
 import Repositorios.RepositorioUsuarios;
 import Seguridad.Autorizador;
 import Seguridad.ControladorIntentosLogin;
@@ -23,6 +25,7 @@ public class ControladorAuth extends Controlador {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final RepositorioUsuarios usuarios;
+    private final RepositorioBarrios barrios;
     private final ControladorIntentosLogin intentosLogin;
 
     public ControladorAuth(ServiceLocator sl) {
@@ -32,9 +35,18 @@ public class ControladorAuth extends Controlador {
     public ControladorAuth(ServiceLocator sl, ControladorIntentosLogin intentosLogin) {
         super(sl);
         this.usuarios = getServiceLocator().obtener("usuarios", RepositorioUsuarios.class);
+        this.barrios = resolverBarriosDesdeLocator(sl);
         this.intentosLogin = (intentosLogin != null)
                 ? intentosLogin
                 : new ControladorIntentosLogin(5, 300, 300);
+    }
+
+    private static RepositorioBarrios resolverBarriosDesdeLocator(ServiceLocator sl) {
+        try {
+            return sl.obtener("barrios", RepositorioBarrios.class);
+        } catch (IllegalArgumentException ignorada) {
+            return null;
+        }
     }
 
     private static ControladorIntentosLogin resolverIntentosDesdeLocator(ServiceLocator sl) {
@@ -59,8 +71,11 @@ public class ControladorAuth extends Controlador {
                 return logout(contexto);
             case "perfil":
                 return perfil(contexto);
+            case "editar_perfil":
+            case "editarperfil":
+                return editarPerfil(mensaje, contexto);
             default:
-                return "Acción no reconocida. Opciones: registro, login, invitado, logout, perfil";
+                return "Acción no reconocida. Opciones: registro, login, invitado, logout, perfil, editar_perfil";
         }
     }
 
@@ -116,6 +131,7 @@ public class ControladorAuth extends Controlador {
 
         intentosLogin.registrarExito(username, ip);
         SesionUsuario sesion = SesionUsuario.paraUsuarioRegistrado(usuario, Autorizador.ahora());
+        hidratarBarrioEnSesion(usuario, sesion);
         guardarSesion(contexto, sesion);
 
         AppLogger.info("ControladorAuth.login", usuario.getUsername(), ip,
@@ -153,9 +169,64 @@ public class ControladorAuth extends Controlador {
 
     private String perfil(Contexto contexto) {
         SesionUsuario sesion = Autorizador.requerirSesion(contexto);
-        return "PERFIL | usuario=" + sesion.getUsername()
+        String base = "PERFIL | usuario=" + sesion.getUsername()
                 + " | rol=" + sesion.getRol().name()
-                + " | registrado=" + sesion.esUsuarioRegistrado();
+                + " | registrado=" + sesion.esUsuarioRegistrado()
+                + " | nombreVisible=" + sesion.getNombreParaMostrar()
+                + " | avatar=" + sesion.getAvatar();
+        if (sesion.tieneBarrio()) {
+            return base
+                    + " | barrioId=" + sesion.getBarrioId()
+                    + " | barrio=" + sesion.getBarrioNombre()
+                    + " | escudo=" + sesion.getBarrioEscudo();
+        }
+        return base;
+    }
+
+    private String editarPerfil(Mensaje mensaje, Contexto contexto) {
+        SesionUsuario sesion = Autorizador.requerirUsuarioRegistrado(contexto);
+
+        String rawNombre = mensaje.getParametro("nombre_visible");
+        String rawAvatar = mensaje.getParametro("avatar");
+
+        String nombreFinal;
+        String avatarFinal;
+        try {
+            nombreFinal = (rawNombre == null)
+                    ? sesion.getNombreVisible()
+                    : Usuario.normalizarNombreVisible(rawNombre);
+
+            if (rawAvatar == null || rawAvatar.trim().isEmpty()) {
+                avatarFinal = sesion.getAvatar();
+            } else {
+                String limpioAvatar = rawAvatar.trim().toLowerCase();
+                if (!Usuario.esAvatarValido(limpioAvatar)) {
+                    throw new IllegalArgumentException(
+                            "Avatar invalido. Opciones: " + String.join(", ", Usuario.AVATARES_PERMITIDOS));
+                }
+                avatarFinal = limpioAvatar;
+            }
+            usuarios.actualizarPerfil(sesion.getUserId(), nombreFinal, avatarFinal);
+            sesion.actualizarPerfil(nombreFinal, avatarFinal);
+        } catch (IllegalArgumentException e) {
+            throw new ValidadorException(e.getMessage());
+        }
+
+        AppLogger.info("ControladorAuth.editar_perfil", sesion.getUsername(), contexto.getIpCliente(),
+                "Perfil actualizado (avatar=" + sesion.getAvatar() + ")");
+        return "PERFIL_OK | usuario=" + sesion.getUsername()
+                + " | nombreVisible=" + sesion.getNombreParaMostrar()
+                + " | avatar=" + sesion.getAvatar();
+    }
+
+    private void hidratarBarrioEnSesion(Usuario usuario, SesionUsuario sesion) {
+        if (usuario == null || sesion == null || usuario.getBarrioId() == null || barrios == null) {
+            return;
+        }
+        Barrio barrio = barrios.buscarPorId(usuario.getBarrioId());
+        if (barrio != null) {
+            sesion.asignarBarrio(barrio);
+        }
     }
 
     private void guardarSesion(Contexto contexto, SesionUsuario sesion) {
@@ -165,9 +236,18 @@ public class ControladorAuth extends Controlador {
     }
 
     private String formatearAuthOk(SesionUsuario sesion) {
-        return "AUTH_OK | usuario=" + sesion.getUsername()
+        String base = "AUTH_OK | usuario=" + sesion.getUsername()
                 + " | rol=" + sesion.getRol().name()
-                + " | token=" + sesion.getToken();
+                + " | token=" + sesion.getToken()
+                + " | nombreVisible=" + sesion.getNombreParaMostrar()
+                + " | avatar=" + sesion.getAvatar();
+        if (sesion.tieneBarrio()) {
+            return base
+                    + " | barrioId=" + sesion.getBarrioId()
+                    + " | barrio=" + sesion.getBarrioNombre()
+                    + " | escudo=" + sesion.getBarrioEscudo();
+        }
+        return base;
     }
 
     private String validarUsername(String username) {

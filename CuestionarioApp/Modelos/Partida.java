@@ -1,5 +1,6 @@
 package Modelos;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -14,14 +15,20 @@ public class Partida {
     private final int puntajeTotal;
     private final String modo; // "clasico" o "examen"
     private final List<String> insignias;
+    private final Instant jugadaEn;
 
     public Partida(String nombreJugador, String modo, int cantRespondidas, int aciertos,
                    int puntajeTotal, List<String> insignias) {
-        this(null, nombreJugador, modo, cantRespondidas, aciertos, puntajeTotal, insignias);
+        this(null, nombreJugador, modo, cantRespondidas, aciertos, puntajeTotal, insignias, Instant.now());
     }
 
     public Partida(Integer usuarioId, String nombreJugador, String modo, int cantRespondidas, int aciertos,
                    int puntajeTotal, List<String> insignias) {
+        this(usuarioId, nombreJugador, modo, cantRespondidas, aciertos, puntajeTotal, insignias, Instant.now());
+    }
+
+    public Partida(Integer usuarioId, String nombreJugador, String modo, int cantRespondidas, int aciertos,
+                   int puntajeTotal, List<String> insignias, Instant jugadaEn) {
         if (nombreJugador == null || nombreJugador.trim().isEmpty()) {
             throw new IllegalArgumentException("El nombre del jugador no puede estar vacio.");
         }
@@ -54,6 +61,11 @@ public class Partida {
             }
         }
         this.insignias = copiaInsignias;
+        this.jugadaEn = (jugadaEn != null) ? jugadaEn : Instant.now();
+    }
+
+    public Instant getJugadaEn() {
+        return jugadaEn;
     }
 
     public Integer getUsuarioId() {

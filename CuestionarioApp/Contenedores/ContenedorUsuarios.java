@@ -56,4 +56,55 @@ public class ContenedorUsuarios implements RepositorioUsuarios {
     public boolean existeUsername(String username) {
         return buscarPorUsername(username) != null;
     }
+
+    @Override
+    public void asignarBarrio(int usuarioId, int barrioId) {
+        if (barrioId < 1) {
+            throw new IllegalArgumentException("El barrioId debe ser positivo.");
+        }
+        lock.writeLock().lock();
+        try {
+            for (Map.Entry<String, Usuario> entry : usuariosPorClave.entrySet()) {
+                Usuario actual = entry.getValue();
+                if (actual.getId() == usuarioId) {
+                    if (actual.getBarrioId() != null) {
+                        throw new IllegalStateException("Tu cuenta ya tiene un barrio asignado y no se puede cambiar.");
+                    }
+                    entry.setValue(actual.conBarrioId(barrioId));
+                    return;
+                }
+            }
+            throw new IllegalArgumentException("Usuario no encontrado: #" + usuarioId);
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    @Override
+    public void actualizarPerfil(int usuarioId, String nombreVisible, String avatar) {
+        if (usuarioId < 1) {
+            throw new IllegalArgumentException("El usuarioId debe ser positivo.");
+        }
+        String nv = Usuario.normalizarNombreVisible(nombreVisible);
+        String av = (avatar == null || avatar.trim().isEmpty())
+                ? Usuario.AVATAR_DEFECTO
+                : avatar.trim().toLowerCase(Locale.ROOT);
+        if (!Usuario.esAvatarValido(av)) {
+            throw new IllegalArgumentException("Avatar invalido: " + avatar);
+        }
+
+        lock.writeLock().lock();
+        try {
+            for (Map.Entry<String, Usuario> entry : usuariosPorClave.entrySet()) {
+                Usuario actual = entry.getValue();
+                if (actual.getId() == usuarioId) {
+                    entry.setValue(actual.conPerfil(nv, av));
+                    return;
+                }
+            }
+            throw new IllegalArgumentException("Usuario no encontrado: #" + usuarioId);
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
 }

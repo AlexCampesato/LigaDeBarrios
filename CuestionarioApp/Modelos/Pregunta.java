@@ -8,7 +8,12 @@ import java.util.Set;
 
 public class Pregunta {
 
-    public static final List<String> CATEGORIAS = List.of("historia", "ciencia", "deporte", "geografia", "arte");
+    public static final int DIFICULTAD_MIN = 1;
+    public static final int DIFICULTAD_MAX = 3;
+    public static final int DIFICULTAD_DEFECTO = 1;
+
+    public static final List<String> CATEGORIAS = List.of(
+            "historia", "ciencia", "deporte", "geografia", "arte", "matematica");
 
     public record EstadisticasSnapshot(int aciertos, int fallos, double porcentajeAcierto) {
         public int totalRespuestas() {
@@ -22,18 +27,31 @@ public class Pregunta {
     private final String creadaPor;
     private final String[] respuestasIncorrectas;
     private final String categoria;
-    private final boolean dificultad;
+    private final int dificultad; // 1 = facil, 2 = media, 3 = dificil
 
     private int aciertos;
     private int fallos;
 
     public Pregunta(int id, String enunciado, String respuestaCorrecta, String creadaPor,
                     String[] respuestasIncorrectas, String categoria, boolean dificultad) {
-        this(id, enunciado, respuestaCorrecta, creadaPor, respuestasIncorrectas, categoria, dificultad, 0, 0);
+        this(id, enunciado, respuestaCorrecta, creadaPor, respuestasIncorrectas, categoria,
+                dificultad ? DIFICULTAD_MAX : DIFICULTAD_DEFECTO, 0, 0);
     }
 
     public Pregunta(int id, String enunciado, String respuestaCorrecta, String creadaPor,
                     String[] respuestasIncorrectas, String categoria, boolean dificultad,
+                    int aciertosIniciales, int fallosIniciales) {
+        this(id, enunciado, respuestaCorrecta, creadaPor, respuestasIncorrectas, categoria,
+                dificultad ? DIFICULTAD_MAX : DIFICULTAD_DEFECTO, aciertosIniciales, fallosIniciales);
+    }
+
+    public Pregunta(int id, String enunciado, String respuestaCorrecta, String creadaPor,
+                    String[] respuestasIncorrectas, String categoria, int dificultad) {
+        this(id, enunciado, respuestaCorrecta, creadaPor, respuestasIncorrectas, categoria, dificultad, 0, 0);
+    }
+
+    public Pregunta(int id, String enunciado, String respuestaCorrecta, String creadaPor,
+                    String[] respuestasIncorrectas, String categoria, int dificultad,
                     int aciertosIniciales, int fallosIniciales) {
         if (enunciado == null || enunciado.trim().isEmpty()) {
             throw new IllegalArgumentException("El enunciado no puede estar vacio.");
@@ -49,6 +67,10 @@ public class Pregunta {
         }
         if (categoria == null || !CATEGORIAS.contains(categoria.trim().toLowerCase(Locale.ROOT))) {
             throw new IllegalArgumentException("Categoria invalida. Use: " + CATEGORIAS);
+        }
+        if (dificultad < DIFICULTAD_MIN || dificultad > DIFICULTAD_MAX) {
+            throw new IllegalArgumentException(
+                    "La dificultad debe estar entre " + DIFICULTAD_MIN + " y " + DIFICULTAD_MAX + ".");
         }
         if (aciertosIniciales < 0 || fallosIniciales < 0) {
             throw new IllegalArgumentException("Los contadores de aciertos y fallos no pueden ser negativos.");
@@ -100,12 +122,20 @@ public class Pregunta {
         return CATEGORIAS;
     }
 
+    public static boolean esCategoriaValida(String categoria) {
+        return categoria != null && CATEGORIAS.contains(categoria.trim().toLowerCase(Locale.ROOT));
+    }
+
     public String getCategoria() {
         return categoria;
     }
 
-    public boolean isDificil() {
+    public int getDificultad() {
         return dificultad;
+    }
+
+    public boolean isDificil() {
+        return dificultad >= DIFICULTAD_MAX;
     }
 
     public synchronized double getPorcentajeAcierto() {
@@ -155,7 +185,7 @@ public class Pregunta {
     public String toString() {
         EstadisticasSnapshot stats = obtenerSnapshot();
         return "#" + id + " - " + enunciado
-                + " (creada por " + creadaPor + ", "
+                + " (creada por " + creadaPor + ", dif=" + dificultad + ", "
                 + String.format(Locale.US, "%.1f", stats.porcentajeAcierto()) + "% de acierto)";
     }
 }

@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Liga de Barrios · PREGUNTALOS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Cabin:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <!-- Banda editorial superior tricolor (4px) -->
+    <div class="topbar" aria-hidden="true">
+        <span class="topbar-coral"></span>
+        <span class="topbar-blue"></span>
+        <span class="topbar-ink"></span>
+    </div>
+
+    <div class="app-shell">
+        <!-- ===================== VISTA A1: INICIAR SESIÓN ===================== -->
+        <main id="vista-login" class="screen screen-auth">
+            <div class="auth-brand">
+                <div class="brand-shield brand-shield-lg" aria-hidden="true">
+                    <svg viewBox="0 0 64 74" width="52" height="60" fill="none">
+                        <path d="M8 6H56V39C56 54.5 43.5 64 32 69C20.5 64 8 54.5 8 39V6Z" fill="#FAF6ED" stroke="#141413" stroke-width="4"/>
+                        <clipPath id="shield-clip-a1">
+                            <path d="M10 8H54V39C54 53 42.5 62 32 66.8C21.5 62 10 53 10 39V8Z"/>
+                        </clipPath>
+                        <g clip-path="url(#shield-clip-a1)">
+                            <rect x="8" y="8" width="24" height="60" fill="#2557D6"/>
+                            <rect x="32" y="8" width="24" height="60" fill="#EB5E4B"/>
+                            <path d="M6 27L58 17V29L6 39V27Z" fill="#FAF6ED" stroke="#141413" stroke-width="3"/>
+                            <circle cx="32" cy="43" r="8" fill="#D4A441" stroke="#141413" stroke-width="3"/>
+                        </g>
+                        <path d="M8 6H56V39C56 54.5 43.5 64 32 69C20.5 64 8 54.5 8 39V6Z" stroke="#141413" stroke-width="4"/>
+                    </svg>
+                </div>
+                <h1 class="display-title">LIGA DE BARRIOS</h1>
+                <p class="subtitle">Jugá por vos. Representá a tu barrio</p>
+                <button id="btn-health-auth" class="health-pill" type="button" title="Estado del servidor">● Verificando...</button>
+            </div>
+
+            <section class="editorial-card auth-card">
+                <form id="form-login" class="stack-md" novalidate autocomplete="off">
+                    <div class="field">
+                        <label for="login-usuario">Nombre de usuario</label>
+                        <input id="login-usuario" class="input-editorial" type="text" maxlength="50" autocomplete="username" placeholder="Ej. nico">
+                        <span id="login-usuario-err" class="field-error hidden" role="alert"></span>
+                    </div>
+
+                    <div class="field">
+                        <label for="login-password">Contraseña</label>
+                        <div class="password-wrap">
+                            <input id="login-password" class="input-editorial" type="password" maxlength="100" autocomplete="current-password" placeholder="Ingresá tu contraseña">
+                            <button class="icon-inside-btn js-toggle-pass" type="button" data-target="login-password" aria-label="Mostrar contraseña" aria-pressed="false">
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
+                                    <circle cx="12" cy="12" r="3"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <span id="login-password-err" class="field-error hidden" role="alert"></span>
+                    </div>
+
+                    <div id="login-mensaje" class="alert-box hidden" role="alert"></div>
+
+                    <button id="btn-login-submit" class="btn btn-primary btn-full" type="submit">Iniciar sesión</button>
+                </form>
+            </section>
+
+            <p class="auth-switch">
+                <span>¿No tenés cuenta?</span>
+                <button id="btn-ir-registro" class="link-btn" type="button">Crear cuenta</button>
+            </p>
+
+            <!-- Acceso secundario limpio para modo INVITADO -->
+            <div class="guest-access">
+                <button id="btn-abrir-invitado" class="link-btn link-muted" type="button">¿Solo querés probar? Entrar como invitado</button>
+                <div id="panel-invitado" class="editorial-card card-low stack-sm hidden">
+                    <div class="field">
+                        <label for="auth-invitado">Apodo de invitado (opcional)</label>
+                        <input id="auth-invitado" class="input-editorial" type="text" maxlength="40" placeholder="Ej. Visitante">
+                        <span id="invitado-err" class="field-error hidden" role="alert"></span>
+                    </div>
+                    <p class="helper-text">Podés jugar sin cuenta, pero tus partidas no guardan historial ni insignias.</p>
+                    <button id="btn-invitado" class="btn btn-outline btn-full" type="button">Entrar como invitado</button>
+                </div>
+            </div>
+        </main>
+
+        <!-- ===================== VISTA A2: CREAR CUENTA ===================== -->
+        <main id="vista-registro" class="screen screen-register hidden">
+            <header class="auth-top-header">
+                <button id="btn-reg-volver" class="icon-circle-btn" type="button" aria-label="Volver al inicio de sesión">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="19" y1="12" x2="5" y2="12"/>
+                        <polyline points="12 19 5 12 12 5"/>
+                    </svg>
+                </button>
+                <div class="brand-inline">
+                    <svg viewBox="0 0 64 74" width="26" height="30" fill="none" aria-hidden="true">
+                        <path d="M8 6H56V39C56 54.5 43.5 64 32 69C20.5 64 8 54.5 8 39V6Z" fill="#FAF6ED" stroke="#141413" stroke-width="4.5"/>
+                        <clipPath id="shield-clip-a2">
+                            <path d="M10 8H54V39C54 53 42.5 62 32 66.8C21.5 62 10 53 10 39V8Z"/>
+                        </clipPath>
+                        <g clip-path="url(#shield-clip-a2)">
+                            <rect x="8" y="8" width="24" height="60" fill="#2557D6"/>
+                            <rect x="32" y="8" width="24" height="60" fill="#EB5E4B"/>
+                            <path d="M6 27L58 17V29L6 39V27Z" fill="#FAF6ED" stroke="#141413" stroke-width="3.5"/>
+                            <circle cx="32" cy="43" r="8" fill="#D4A441" stroke="#141413" stroke-width="3.5"/>
+                        </g>
+                        <path d="M8 6H56V39C56 54.5 43.5 64 32 69C20.5 64 8 54.5 8 39V6Z" stroke="#141413" stroke-width="4.5"/>
+                    </svg>
+                    <span class="headline-sm">LIGA DE BARRIOS</span>
+                </div>
+                <span class="spacer-44" aria-hidden="true"></span>
+            </header>
+
+            <div class="register-intro stack-xs">
+                <h1 class="headline-lg">CREÁ TU CUENTA</h1>
+                <p class="body-md muted">Creá tu usuario para guardar tus partidas, sumar puntos personales y desbloquear insignias.</p>
+            </div>
+
+            <section class="editorial-card auth-card">
+                <form id="form-registro" class="stack-md" novalidate autocomplete="off">
+                    <div class="field">
+                        <label for="reg-usuario">Nombre de jugador</label>
+                        <input id="reg-usuario" class="input-editorial" type="text" maxlength="50" autocomplete="username" placeholder="Ej. Nico">
+                        <span class="helper-text">Es el nombre que se muestra en la tabla (letras, números, '_', '.' o '-', sin espacios).</span>
+                        <span id="reg-usuario-err" class="field-error hidden" role="alert"></span>
+                    </div>
+
+                    <div class="field">
+                        <label for="reg-password">Contraseña</label>
+                        <div class="password-wrap">
+                            <input id="reg-password" class="input-editorial" type="password" maxlength="100" autocomplete="new-password" placeholder="Creá una contraseña">
+                            <button class="icon-inside-btn js-toggle-pass" type="button" data-target="reg-password" aria-label="Mostrar contraseña" aria-pressed="false">
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
+                                    <circle cx="12" cy="12" r="3"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <span id="reg-password-err" class="field-error hidden" role="alert"></span>
+
+                        <ul class="req-checklist" aria-label="Requisitos de cuenta">
+                            <li id="req-user-valid" class="req-item">
+                                <span class="req-dot" aria-hidden="true"></span>
+                                <span>Usuario válido (3 a 50 caracteres, sin espacios)</span>
+                            </li>
+                            <li id="req-pass-len" class="req-item">
+                                <span class="req-dot" aria-hidden="true"></span>
+                                <span>Al menos 6 caracteres en la contraseña</span>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div id="reg-mensaje" class="alert-box hidden" role="alert"></div>
+
+                    <button id="btn-reg-submit" class="btn btn-primary btn-full" type="submit">Crear cuenta</button>
+                </form>
+            </section>
+
+            <p class="auth-switch">
+                <span>¿Ya tenés cuenta?</span>
+                <button id="btn-ir-login" class="link-btn" type="button">Iniciá sesión</button>
+            </p>
+        </main>
+
+        <!-- ===================== VISTA E9: SESIÓN VENCIDA ===================== -->
+        <main id="vista-sesion-vencida" class="screen screen-auth hidden">
+            <div class="auth-brand">
+                <div class="brand-inline">
+                    <svg viewBox="0 0 64 74" width="28" height="32" fill="none" aria-hidden="true">
+                        <path d="M8 6H56V39C56 54.5 43.5 64 32 69C20.5 64 8 54.5 8 39V6Z" fill="#FAF6ED" stroke="#141413" stroke-width="4.5"/>
+                        <clipPath id="shield-clip-e9">
+                            <path d="M10 8H54V39C54 53 42.5 62 32 66.8C21.5 62 10 53 10 39V8Z"/>
+                        </clipPath>
+                        <g clip-path="url(#shield-clip-e9)">
+                            <rect x="8" y="8" width="24" height="60" fill="#2557D6"/>
+                            <rect x="32" y="8" width="24" height="60" fill="#EB5E4B"/>
+                            <path d="M6 27L58 17V29L6 39V27Z" fill="#FAF6ED" stroke="#141413" stroke-width="3.5"/>
+                            <circle cx="32" cy="43" r="8" fill="#D4A441" stroke="#141413" stroke-width="3.5"/>
+                        </g>
+                        <path d="M8 6H56V39C56 54.5 43.5 64 32 69C20.5 64 8 54.5 8 39V6Z" stroke="#141413" stroke-width="4.5"/>
+                    </svg>
+                    <span class="headline-sm">LIGA DE BARRIOS</span>
+                </div>
+                <h1 class="headline-lg">TU SESIÓN VENCIÓ</h1>
+                <p id="e9-subtitulo" class="subtitle">Volvé a iniciar sesión para continuar jugando</p>
+            </div>
+
+            <section class="editorial-card auth-card">
+                <form id="form-relogin" class="stack-md" novalidate autocomplete="off">
+                    <div class="field">
+                        <label for="relogin-usuario">Nombre de usuario</label>
+                        <input id="relogin-usuario" class="input-editorial" type="text" maxlength="50" autocomplete="username" placeholder="Ej. nico">
+                        <span id="relogin-usuario-err" class="field-error hidden" role="alert"></span>
+                    </div>
+
+                    <div class="field">
+                        <label for="relogin-password">Contraseña</label>
+                        <div class="password-wrap">
+                            <input id="relogin-password" class="input-editorial" type="password" maxlength="100" autocomplete="current-password" placeholder="Ingresá tu contraseña">
+                            <button class="icon-inside-btn js-toggle-pass" type="button" data-target="relogin-password" aria-label="Mostrar contraseña" aria-pressed="false">
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
+                                    <circle cx="12" cy="12" r="3"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <span id="relogin-password-err" class="field-error hidden" role="alert"></span>
+                    </div>
+
+                    <div id="relogin-mensaje" class="alert-box hidden" role="alert"></div>
+
+                    <button id="btn-relogin-submit" class="btn btn-primary btn-full" type="submit">Iniciar sesión y continuar</button>
+                </form>
+            </section>
+
+            <p class="auth-switch">
+                <button id="btn-e9-volver" class="link-btn link-muted" type="button">Volver al acceso o entrar como invitado</button>
+            </p>
+        </main>
+
+        <!-- ===================== VISTA A5: ELEGIR BARRIO (ONBOARDING FIJO — SIN BOTTOM NAV) ===================== -->
+        <main id="vista-elegir-barrio" class="screen screen-barrio-pick hidden">
+            <header class="barrio-pick-header stack-xs">
+                <p class="eyebrow eyebrow-coral">PASO ÚNICO DE INGRESO</p>
+                <h1 class="headline-lg">¿A QUÉ BARRIO REPRESENTÁS?</h1>
+                <p class="body-md muted">Elegí tu barrio para jugar con su escudo. Esta elección queda fija en tu cuenta.</p>
+            </header>
+
+            <div class="search-wrap">
+                <span class="search-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="7"/>
+                        <line x1="20" y1="20" x2="16.65" y2="16.65"/>
+                    </svg>
+                </span>
+                <input id="barrio-buscar" class="input-editorial search-input" type="search" maxlength="60" placeholder="Buscá tu barrio o comuna..." autocomplete="off">
+                <button id="btn-barrio-limpiar-x" class="icon-inside-btn hidden" type="button" aria-label="Limpiar búsqueda">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                        <line x1="6" y1="6" x2="18" y2="18"/>
+                        <line x1="18" y1="6" x2="6" y2="18"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div id="barrio-error" class="alert-box alert-error hidden" role="alert"></div>
+
+            <!-- Lista de barrios seleccionables -->
+            <div id="barrio-lista" class="barrio-list" role="radiogroup" aria-label="Listado de barrios"></div>
+
+            <!-- Estado e6: búsqueda sin resultados -->
+            <article id="barrio-vacio" class="editorial-card card-low barrio-empty hidden">
+                <div class="empty-icon-circle" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="7"/>
+                        <line x1="20" y1="20" x2="16.65" y2="16.65"/>
+                    </svg>
+                </div>
+                <p class="title-md">No encontramos ningún barrio con ese nombre</p>
+                <p class="body-sm muted">Probá con otro nombre o revisá el listado completo disponible.</p>
+                <button id="btn-barrio-limpiar" class="btn btn-outline" type="button">Limpiar búsqueda</button>
+            </article>
+
+            <footer class="barrio-sticky-cta stack-xs">
+                <button id="btn-barrio-confirmar" class="btn btn-primary btn-full" type="button" disabled>Elegí un barrio para continuar</button>
+                <button id="btn-barrio-salir" class="link-btn link-muted" type="button">Usar otra cuenta</button>
+            </footer>
+        </main>
+
+        <!-- ===================== VISTA PRINCIPAL (CON BOTTOM NAV) ===================== -->
+        <div id="vista-app" class="app-main hidden">
+            <!-- TAB: INICIO (B1) -->
+            <section id="tab-inicio" class="screen screen-with-nav">
+                <header class="home-hero">
+                    <div class="hero-stripes" aria-hidden="true"></div>
+                    <div class="hero-greeting">
+                        <div id="home-avatar-slot" class="avatar-circle avatar-sm" aria-hidden="true"></div>
+                        <span id="home-saludo" class="greeting-text">Hola</span>
+                        <span id="home-rol-pill" class="pill pill-muted hidden"></span>
+                    </div>
+
+                    <div class="hero-club">
+                        <div id="home-escudo-slot" class="brand-shield" aria-hidden="true"></div>
+                        <div class="hero-club-info">
+                            <h1 id="home-barrio-titulo" class="headline-lg">LIGA DE BARRIOS</h1>
+                            <span id="home-sub-pill" class="pill pill-cream">Trivia en vivo</span>
+                        </div>
+                    </div>
+                </header>
+
+                <div class="stack-lg">
+                    <!-- Selector de 6 categorías con nivel y progreso (B1) -->
+                    <article class="editorial-card stack-md">
+                        <div>
+                            <p class="eyebrow">JUGÁ POR CATEGORÍA</p>
+                            <h2 class="title-lg">Elegí una categoría y subí de nivel</h2>
+                            <p class="body-sm muted">5 preguntas ajustadas a tu nivel. Alcanzá 10, 25 y 50 aciertos para desbloquear insignias.</p>
+                        </div>
+                        <div id="home-error" class="alert-box alert-error hidden" role="alert"></div>
+                        <div id="home-categorias-grid" class="cat-selector-grid" aria-label="Categorías disponibles"></div>
+                    </article>
+
+                    <!-- Modos Clásico y Examen siempre accesibles -->
+                    <article class="editorial-card card-low stack-md">
+                        <div>
+                            <p class="eyebrow">OTROS MODOS</p>
+                            <h2 class="title-md">Desafíos mixtos</h2>
+                            <p class="body-sm muted">Modo Clásico recorre todas las categorías; Modo Examen evalúa 5 preguntas al azar (aprobás con 60%).</p>
+                        </div>
+                        <div class="stack-sm">
+                            <button id="btn-clasico" class="btn btn-primary btn-full" type="button">Jugar Modo Clásico</button>
+                            <button id="btn-examen" class="btn btn-outline btn-full" type="button">Jugar Modo Examen (5 al azar)</button>
+                        </div>
+                    </article>
+
+                    <!-- Card resumen personal -->
+                    <article id="home-resumen-card" class="editorial-card card-row">
+                        <div class="stack-xs">
+                            <p class="eyebrow">TU SEMANA</p>
+                            <p id="home-partidas-stat" class="headline-md tabular">—</p>
+                            <p id="home-insignias-stat" class="body-sm muted">Cargando resumen...</p>
+                        </div>
+                        <div id="home-badge-chips" class="badge-chip-row" aria-label="Insignias obtenidas"></div>
+                    </article>
+
+                    <!-- Card acceso rápido a Copa Semanal -->
+                    <article class="editorial-card card-row">
+                        <div class="stack-xs">
+                            <p class="headline-sm">COPA SEMANAL</p>
+                            <p id="home-copa-sub" class="body-sm muted">Consultá la tabla de barrios y jugadores</p>
+                        </div>
+                        <button id="btn-ir-copa" class="link-btn" type="button">Ver copa</button>
+                    </article>
+                </div>
+            </section>
+
+            <!-- TAB: COPA SEMANAL (C1 Barrios / C2 Jugadores / C3 Copa anterior) -->
+            <section id="tab-copa" class="screen screen-with-nav hidden">
+                <header class="section-header-center stack-xs">
+                    <h1 id="copa-titulo" class="headline-lg">COPA SEMANAL</h1>
+                    <div class="copa-meta-pills">
+                        <span id="copa-semana-pill" class="pill pill-cream">—</span>
+                        <span id="copa-estado-pill" class="pill pill-muted">—</span>
+                    </div>
+                </header>
+
+                <div class="stack-lg">
+                    <article id="copa-invitado-aviso" class="editorial-card card-low stack-sm hidden">
+                        <p class="title-md">Modo invitado activo</p>
+                        <p class="body-sm muted">La Copa semanal y los rankings están disponibles para cuentas registradas. Creá una cuenta para sumar puntos para tu barrio.</p>
+                    </article>
+
+                    <div id="copa-contenido" class="stack-md">
+                        <!-- Selector de período: Copa actual vs Copa anterior (c3) -->
+                        <div class="period-bar">
+                            <div class="period-pills" role="tablist" aria-label="Período de Copa">
+                                <button id="btn-copa-actual" class="period-pill active" type="button" data-periodo="actual">Esta semana</button>
+                                <button id="btn-copa-anterior" class="period-pill" type="button" data-periodo="anterior">Copa anterior</button>
+                            </div>
+                            <button id="btn-refrescar-ranking" class="link-btn link-sm" type="button">Actualizar</button>
+                        </div>
+
+                        <!-- Control segmentado Barrios (c1) | Jugadores (c2) -->
+                        <div class="segmented-control" role="tablist" aria-label="Vista de ranking">
+                            <button id="btn-copa-tab-barrios" class="segmented-btn active" type="button" data-copa-vista="barrios">Barrios</button>
+                            <button id="btn-copa-tab-jugadores" class="segmented-btn" type="button" data-copa-vista="jugadores">Jugadores</button>
+                        </div>
+
+                        <div id="copa-error" class="alert-box alert-error hidden" role="alert"></div>
+
+                        <!-- Estado E1: Cargando Copa (skeleton editorial) -->
+                        <div id="copa-loading" class="stack-md hidden" aria-busy="true" aria-label="Cargando Copa semanal">
+                            <div class="podium-grid">
+                                <div class="skeleton-card skeleton-podium"></div>
+                                <div class="skeleton-card skeleton-podium skeleton-podium-tall"></div>
+                                <div class="skeleton-card skeleton-podium"></div>
+                            </div>
+                            <article class="editorial-card stack-sm">
+                                <div class="skeleton-line skeleton-w-40"></div>
+                                <div class="skeleton-row"></div>
+                                <div class="skeleton-row"></div>
+                                <div class="skeleton-row"></div>
+                                <div class="skeleton-row"></div>
+                            </article>
+                        </div>
+
+                        <!-- Estado E2: Error recuperable al cargar Copa -->
+                        <article id="copa-error-card" class="editorial-card card-low state-feedback-card hidden" role="alert">
+                            <div class="state-icon-circle state-icon-error" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="9"/>
+                                    <line x1="12" y1="8" x2="12" y2="12.5"/>
+                                    <circle cx="12" cy="16" r="0.8" fill="currentColor"/>
+                                </svg>
+                            </div>
+                            <h2 class="headline-sm">NO PUDIMOS CARGAR LA COPA</h2>
+                            <p id="copa-error-texto" class="body-sm muted">Revisá tu conexión e intentá nuevamente.</p>
+                            <button id="btn-copa-reintentar" class="btn btn-primary" type="button">Reintentar</button>
+                        </article>
+
+                        <!-- SUBVISTA C1 / C3: RANKING DE BARRIOS -->
+                        <div id="copa-panel-barrios" class="stack-md">
+                            <!-- Banner campeón solo en c3 (Copa finalizada) -->
+                            <article id="copa-campeon-card" class="editorial-card champion-card hidden">
+                                <div id="copa-campeon-escudo" class="inline-shield" aria-hidden="true"></div>
+                                <div class="stack-xs">
+                                    <p class="eyebrow eyebrow-coral">CAMPEÓN DE LA SEMANA</p>
+                                    <h2 id="copa-campeon-nombre" class="headline-md">—</h2>
+                                    <p id="copa-campeon-sub" class="body-sm muted">—</p>
+                                </div>
+                            </article>
+
+                            <!-- Podio 2° / 1° / 3° -->
+                            <section id="copa-podio" class="podium-grid" aria-label="Podio de barrios"></section>
+
+                            <!-- Tabla completa de barrios -->
+                            <article id="copa-barrios-card" class="editorial-card stack-md">
+                                <div class="table-header-row">
+                                    <span class="label-md">Tabla de barrios</span>
+                                    <button id="btn-copa-regla" class="link-btn link-sm" type="button" aria-expanded="false">¿Cómo se calcula?</button>
+                                </div>
+                                <div id="copa-regla-box" class="alert-box hidden"></div>
+                                <div id="copa-barrios-lista" class="ranking-list"></div>
+                            </article>
+                        </div>
+
+                        <!-- SUBVISTA C2: RANKING SEMANAL DE JUGADORES -->
+                        <div id="copa-panel-jugadores" class="stack-md hidden">
+                            <article class="editorial-card stack-md">
+                                <div class="table-header-row">
+                                    <span id="copa-jugadores-sub" class="label-md">Ranking semanal de jugadores</span>
+                                </div>
+                                <div id="copa-jugadores-lista" class="ranking-list"></div>
+                                <p id="copa-jugadores-vacio" class="body-sm muted hidden">Todavía no hay partidas registradas en esta semana.</p>
+                            </article>
+
+                            <!-- Posición del usuario si quedó fuera del Top visible -->
+                            <article id="copa-mi-posicion-card" class="editorial-card card-low stack-xs hidden">
+                                <p class="eyebrow">TU POSICIÓN EN LA SEMANA</p>
+                                <div id="copa-mi-posicion-row"></div>
+                            </article>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: MI BARRIO (C4) -->
+            <section id="tab-barrio" class="screen screen-with-nav hidden">
+                <header class="section-header-center stack-xs">
+                    <div id="barrio-tab-escudo" class="barrio-tab-shield" aria-hidden="true"></div>
+                    <h1 id="barrio-tab-titulo" class="headline-lg">MI BARRIO</h1>
+                    <div class="copa-meta-pills">
+                        <span id="barrio-tab-zona" class="pill pill-cream hidden">—</span>
+                        <span id="barrio-tab-puesto" class="pill pill-muted">Tu escudo en la Liga</span>
+                    </div>
+                </header>
+
+                <div class="stack-lg">
+                    <!-- Aviso para invitados -->
+                    <article id="barrio-invitado-card" class="editorial-card card-low stack-md hidden">
+                        <p class="eyebrow">MODO INVITADO</p>
+                        <h2 class="title-lg">Elegí un barrio con tu propia cuenta</h2>
+                        <p class="body-md muted">En modo invitado podés jugar libremente, pero necesitás una cuenta registrada para representar a un barrio y sumar puntos semanales.</p>
+                        <button id="btn-barrio-inv-jugar" class="btn btn-primary btn-full" type="button">Volver a jugar</button>
+                    </article>
+
+                    <!-- Contenido completo de Mi Barrio (c4) para cuentas registradas -->
+                    <div id="barrio-contenido" class="stack-md">
+                        <div id="barrio-tab-error" class="alert-box alert-error hidden" role="alert"></div>
+
+                        <!-- Estado E1: Cargando Mi Barrio -->
+                        <div id="barrio-loading" class="stack-md hidden" aria-busy="true" aria-label="Cargando datos de tu barrio">
+                            <article class="editorial-card stack-md">
+                                <div class="skeleton-line skeleton-w-40"></div>
+                                <div class="stats-strip">
+                                    <div class="skeleton-card skeleton-stat"></div>
+                                    <div class="skeleton-card skeleton-stat"></div>
+                                    <div class="skeleton-card skeleton-stat"></div>
+                                </div>
+                                <div class="skeleton-line skeleton-w-75"></div>
+                            </article>
+                            <article class="editorial-card stack-sm">
+                                <div class="skeleton-row"></div>
+                                <div class="skeleton-row"></div>
+                                <div class="skeleton-row"></div>
+                            </article>
+                        </div>
+
+                        <!-- Estado E2: Error recuperable en Mi Barrio -->
+                        <article id="barrio-error-card" class="editorial-card card-low state-feedback-card hidden" role="alert">
+                            <div class="state-icon-circle state-icon-error" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="9"/>
+                                    <line x1="12" y1="8" x2="12" y2="12.5"/>
+                                    <circle cx="12" cy="16" r="0.8" fill="currentColor"/>
+                                </svg>
+                            </div>
+                            <h2 class="headline-sm">NO PUDIMOS CARGAR TU BARRIO</h2>
+                            <p id="barrio-error-texto" class="body-sm muted">Revisá tu conexión e intentá nuevamente.</p>
+                            <button id="btn-barrio-reintentar" class="btn btn-primary" type="button">Reintentar</button>
+                        </article>
+
+                        <div id="barrio-datos" class="stack-md">
+
+                        <!-- Resumen numérico semanal del barrio -->
+                        <article class="editorial-card stack-md">
+                            <div class="table-header-row">
+                                <span class="eyebrow">ESTA SEMANA EN LA COPA</span>
+                                <span id="barrio-tab-regresiva" class="body-sm muted">—</span>
+                            </div>
+
+                            <div class="stats-strip">
+                                <div class="stat-box">
+                                    <span id="barrio-stat-puntos" class="headline-md tabular">0</span>
+                                    <span class="body-sm muted">Puntos</span>
+                                </div>
+                                <div class="stat-box">
+                                    <span id="barrio-stat-vecinos" class="headline-md tabular">0</span>
+                                    <span class="body-sm muted">Vecinos</span>
+                                </div>
+                                <div class="stat-box">
+                                    <span id="barrio-stat-partidas" class="headline-md tabular">0</span>
+                                    <span class="body-sm muted">Partidas</span>
+                                </div>
+                            </div>
+
+                            <p id="barrio-contexto-rival" class="body-sm muted">Cargando estado de tu barrio...</p>
+                        </article>
+
+                        <!-- Tu aporte personal al barrio -->
+                        <article class="editorial-card card-low stack-sm">
+                            <div class="table-header-row">
+                                <span class="eyebrow">TU APORTE AL BARRIO</span>
+                                <span id="barrio-mi-pct" class="pill pill-cream tabular">0%</span>
+                            </div>
+                            <p id="barrio-mi-aporte-texto" class="title-md tabular">0 puntos esta semana</p>
+                            <div class="progress-track">
+                                <div id="barrio-mi-aporte-barra" class="progress-fill" style="width: 0%"></div>
+                            </div>
+                        </article>
+
+                        <!-- Jugadores destacados del barrio -->
+                        <article class="editorial-card stack-md">
+                            <div class="table-header-row">
+                                <span class="label-md">Vecinos que más aportan</span>
+                                <button id="btn-refrescar-barrio" class="link-btn link-sm" type="button">Actualizar</button>
+                            </div>
+                            <div id="barrio-jugadores-lista" class="ranking-list"></div>
+                            <p id="barrio-jugadores-vacio" class="body-sm muted hidden">Todavía nadie sumó puntos en tu barrio esta semana. ¡Sé el primero!</p>
+                        </article>
+
+                        <!-- Acciones: jugar + invitar vecinos -->
+                        <div class="stack-sm">
+                            <button id="btn-barrio-ir-inicio" class="btn btn-primary btn-full" type="button">Jugar por mi barrio</button>
+                            <button id="btn-barrio-compartir" class="btn btn-outline btn-full" type="button">Invitar vecinos</button>
+                            <div id="barrio-share-msg" class="alert-box alert-ok hidden" role="status"></div>
+                        </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: PERFIL (D1 + ADMIN SOLO PARA ROL ADMIN) -->
+            <section id="tab-perfil" class="screen screen-with-nav hidden">
+                <header class="profile-header">
+                    <div class="table-header-row">
+                        <h1 class="headline-lg">MI PERFIL</h1>
+                        <button id="btn-abrir-editar-perfil" class="btn btn-outline btn-compact hidden" type="button">Editar perfil</button>
+                    </div>
+                    <div class="profile-identity">
+                        <div id="perfil-avatar-slot" class="avatar-circle avatar-lg" aria-hidden="true"></div>
+                        <div class="stack-xs">
+                            <p id="perfil-nombre" class="title-lg">—</p>
+                            <p id="perfil-username-tag" class="body-sm muted hidden"></p>
+                            <div id="perfil-barrio-row" class="perfil-barrio-row hidden">
+                                <span id="perfil-barrio-escudo" aria-hidden="true"></span>
+                                <span id="perfil-barrio-texto" class="body-sm muted"></span>
+                            </div>
+                            <span id="perfil-rol-badge" class="pill pill-cream">—</span>
+                        </div>
+                    </div>
+                </header>
+
+                <div class="stack-lg">
+                    <div id="perfil-feedback" class="alert-box alert-ok hidden" role="status"></div>
+
+                    <!-- Estado E3: Perfil de jugador nuevo (0 partidas jugadas) -->
+                    <article id="perfil-nuevo-card" class="editorial-card card-low stack-md hidden">
+                        <div class="stack-xs">
+                            <p class="eyebrow eyebrow-coral">BIENVENIDO A LA LIGA</p>
+                            <h2 class="title-lg">Todavía no jugaste ninguna partida</h2>
+                            <p id="perfil-nuevo-desc" class="body-sm muted">Jugá tu primera ronda para sumar puntos para tu barrio y empezar a desbloquear insignias.</p>
+                        </div>
+                        <button id="btn-perfil-primera-partida" class="btn btn-primary btn-full" type="button">Jugar mi primera partida</button>
+                    </article>
+
+                    <!-- Resumen personal semanal + acumulado -->
+                    <article id="perfil-resumen-card" class="editorial-card stack-md">
+                        <div class="table-header-row">
+                            <span class="eyebrow">TU RESUMEN PERSONAL</span>
+                            <button id="btn-refrescar-perfil" class="link-btn link-sm" type="button">Actualizar</button>
+                        </div>
+                        <div id="perfil-stats-strip" class="stats-strip">
+                            <div class="stat-box">
+                                <span id="perfil-stat-semana" class="headline-md tabular">0</span>
+                                <span class="body-sm muted">Pts semana</span>
+                            </div>
+                            <div class="stat-box">
+                                <span id="perfil-stat-partidas" class="headline-md tabular">0</span>
+                                <span class="body-sm muted">Partidas</span>
+                            </div>
+                            <div class="stat-box">
+                                <span id="perfil-stat-insignias" class="headline-md tabular">0</span>
+                                <span class="body-sm muted">Insignias</span>
+                            </div>
+                        </div>
+                        <p id="perfil-partidas" class="title-md hidden">—</p>
+                        <p id="perfil-estado-cuenta" class="body-sm muted"></p>
+                    </article>
+
+                    <!-- Insignias por categoría (preview + acceso a vista dedicada D3) -->
+                    <article id="perfil-insignias-card" class="editorial-card stack-md">
+                        <div class="table-header-row">
+                            <div class="stack-xs">
+                                <p class="eyebrow">MIS INSIGNIAS</p>
+                                <span id="perfil-insignias-resumen" class="body-sm muted">0 de 5 categorías desbloqueadas</span>
+                            </div>
+                            <button id="btn-abrir-insignias" class="link-btn link-sm" type="button">Ver todas</button>
+                        </div>
+                        <div id="perfil-insignias-grid" class="badges-grid"></div>
+                    </article>
+
+                    <!-- Estado técnico del servidor -->
+                    <article class="editorial-card card-row card-low">
+                        <div class="stack-xs">
+                            <span class="label-md">Estado del servidor</span>
+                            <span id="perfil-health-texto" class="body-sm muted">Verificando...</span>
+                        </div>
+                        <button id="btn-health-perfil" class="link-btn link-sm" type="button">Probar</button>
+                    </article>
+
+                    <!-- Panel exclusivo ADMIN (oculto para JUGADOR e INVITADO) -->
+                    <section id="perfil-admin-section" class="stack-lg hidden">
+                        <article class="editorial-card stack-md">
+                            <div class="table-header-row">
+                                <span class="eyebrow eyebrow-coral">ADMINISTRACIÓN · SOLO ADMIN</span>
+                            </div>
+                            <h2 class="title-lg">Gestionar preguntas</h2>
+
+                            <div class="stack-sm">
+                                <label class="field">
+                                    <span>Enunciado</span>
+                                    <input id="adm-enunciado" class="input-editorial" type="text" maxlength="200" placeholder="Texto de la pregunta">
+                                </label>
+                                <div class="grid-2">
+                                    <label class="field">
+                                        <span>Correcta</span>
+                                        <input id="adm-correcta" class="input-editorial" type="text" maxlength="100">
+                                    </label>
+                                    <label class="field">
+                                        <span>Incorrecta 1</span>
+                                        <input id="adm-inc1" class="input-editorial" type="text" maxlength="100">
+                                    </label>
+                                    <label class="field">
+                                        <span>Incorrecta 2</span>
+                                        <input id="adm-inc2" class="input-editorial" type="text" maxlength="100">
+                                    </label>
+                                    <label class="field">
+                                        <span>Incorrecta 3</span>
+                                        <input id="adm-inc3" class="input-editorial" type="text" maxlength="100">
+                                    </label>
+                                </div>
+                                <div class="grid-2">
+                                    <label class="field">
+                                        <span>Categoría</span>
+                                        <select id="adm-categoria" class="input-editorial">
+                                            <option value="historia">historia</option>
+                                            <option value="ciencia">ciencia</option>
+                                            <option value="deporte">deporte</option>
+                                            <option value="geografia">geografia</option>
+                                            <option value="arte">arte</option>
+                                            <option value="matematica">matematica</option>
+                                        </select>
+                                    </label>
+                                    <label class="field">
+                                        <span>Dificultad</span>
+                                        <select id="adm-dificultad" class="input-editorial">
+                                            <option value="1">1 - Fácil</option>
+                                            <option value="2">2 - Media</option>
+                                            <option value="3">3 - Difícil</option>
+                                        </select>
+                                    </label>
+                                </div>
+                                <label class="field">
+                                    <span>ID (Editar / Borrar)</span>
+                                    <input id="adm-id" class="input-editorial" type="number" min="1" placeholder="Ej. 6">
+                                </label>
+                            </div>
+
+                            <div id="adm-mensaje" class="alert-box hidden" role="status"></div>
+
+                            <div class="btn-grid-2">
+                                <button id="btn-adm-alta" class="btn btn-primary" type="button">+ Alta</button>
+                                <button id="btn-adm-editar" class="btn btn-outline" type="button">Editar #ID</button>
+                                <button id="btn-adm-borrar" class="btn btn-coral" type="button">Borrar #ID</button>
+                                <button id="btn-adm-listar" class="btn btn-outline" type="button">Listar banco</button>
+                            </div>
+
+                            <pre id="adm-listado" class="output-fallback">Tocá "Listar banco" para ver las preguntas cargadas.</pre>
+                        </article>
+
+                        <article class="editorial-card stack-md">
+                            <p class="eyebrow eyebrow-coral">REPORTES GLOBALES · SOLO ADMIN</p>
+                            <div class="btn-grid-2">
+                                <button id="btn-rep-mejores" class="btn btn-outline" type="button">Top 5 Mejores</button>
+                                <button id="btn-rep-peores" class="btn btn-outline" type="button">Top 5 Peores</button>
+                            </div>
+                            <pre id="adm-reporte-salida" class="output-fallback">Elegí un reporte global de preguntas.</pre>
+                        </article>
+                    </section>
+
+                    <hr class="hairline">
+
+                    <button id="btn-logout" class="logout-btn" type="button">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                            <polyline points="16 17 21 12 16 7"/>
+                            <line x1="21" y1="12" x2="9" y2="12"/>
+                        </svg>
+                        <span>Cerrar sesión</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Barra de navegación inferior fija (4 tabs) -->
+            <nav id="bottom-nav" class="bottom-nav" aria-label="Navegación principal">
+                <button class="nav-item active" type="button" data-nav="inicio">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/>
+                    </svg>
+                    <span>Inicio</span>
+                </button>
+                <button class="nav-item" type="button" data-nav="copa">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M8 21h8M12 17v4M6 4h12v5a6 6 0 0 1-12 0V4z"/>
+                        <path d="M6 6H3v2a3 3 0 0 0 3 3M18 6h3v2a3 3 0 0 1-3 3"/>
+                    </svg>
+                    <span>Copa</span>
+                </button>
+                <button class="nav-item" type="button" data-nav="barrio">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/>
+                    </svg>
+                    <span>Barrio</span>
+                </button>
+                <button class="nav-item" type="button" data-nav="perfil">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="8" r="4"/>
+                        <path d="M4 20c0-3.8 3.6-6.5 8-6.5s8 2.7 8 6.5"/>
+                    </svg>
+                    <span>Perfil</span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- ===================== VISTA PARTIDA ACTIVA (B2 / B3 / B4 — SIN BOTTOM NAV) ===================== -->
+        <main id="vista-partida" class="screen screen-gameplay hidden">
+            <header class="gameplay-top">
+                <div class="gameplay-top-row">
+                    <button id="btn-abrir-salir" class="icon-circle-btn" type="button" aria-label="Salir de la partida">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                            <line x1="6" y1="6" x2="18" y2="18"/>
+                            <line x1="18" y1="6" x2="6" y2="18"/>
+                        </svg>
+                    </button>
+                    <span id="juego-progreso-texto" class="label-lg tabular">Pregunta 1 de 5</span>
+                    <span class="spacer-44" aria-hidden="true"></span>
+                </div>
+                <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="20">
+                    <div id="juego-progreso-barra" class="progress-fill" style="width: 20%"></div>
+                </div>
+            </header>
+
+            <section class="gameplay-body">
+                <span id="juego-categoria" class="pill pill-category">CATEGORÍA</span>
+                <h1 id="juego-enunciado" class="question-heading">Cargando pregunta...</h1>
+
+                <div id="juego-error" class="alert-box alert-error hidden" role="alert"></div>
+
+                <!-- Estado E7: Enviando respuesta / guardando resultado -->
+                <div id="juego-enviando" class="sending-pill hidden" role="status" aria-live="polite">
+                    <span class="spinner-ink" aria-hidden="true"></span>
+                    <span id="juego-enviando-texto">Enviando respuesta...</span>
+                </div>
+
+                <div id="juego-opciones" class="answer-list">
+                    <button class="answer-option" type="button" data-opcion="1">
+                        <span class="answer-text">Opción 1</span>
+                        <span class="answer-status" aria-hidden="true"></span>
+                    </button>
+                    <button class="answer-option" type="button" data-opcion="2">
+                        <span class="answer-text">Opción 2</span>
+                        <span class="answer-status" aria-hidden="true"></span>
+                    </button>
+                    <button class="answer-option" type="button" data-opcion="3">
+                        <span class="answer-text">Opción 3</span>
+                        <span class="answer-status" aria-hidden="true"></span>
+                    </button>
+                    <button class="answer-option" type="button" data-opcion="4">
+                        <span class="answer-text">Opción 4</span>
+                        <span class="answer-status" aria-hidden="true"></span>
+                    </button>
+                </div>
+
+                <button id="btn-continuar" class="btn btn-primary btn-full hidden" type="button">Continuar</button>
+            </section>
+
+            <footer class="gameplay-footer">
+                <span id="juego-escudo-slot" class="inline-shield" aria-hidden="true"></span>
+                <span id="juego-footer-texto" class="body-sm muted">Modo Clásico · Liga de Barrios</span>
+            </footer>
+        </main>
+
+        <!-- ===================== VISTA RESULTADO (B6 / B7 — SIN BOTTOM NAV) ===================== -->
+        <main id="vista-resultado" class="screen screen-result hidden">
+            <section class="result-hero">
+                <h1 id="res-titulo" class="headline-lg">¡BIEN JUGADO!</h1>
+                <div class="result-score-wrap">
+                    <span class="spark spark-coral" aria-hidden="true"></span>
+                    <p id="res-aciertos" class="display-score tabular">0 de 5</p>
+                    <span class="spark spark-blue" aria-hidden="true"></span>
+                </div>
+                <p class="body-md muted">respuestas correctas</p>
+                <hr class="hairline">
+                <p id="res-puntos" class="headline-md tabular">0 puntos personales</p>
+                <span id="res-examen-pill" class="pill hidden"></span>
+            </section>
+
+            <section class="result-cards stack-md">
+                <article class="editorial-card result-context-card">
+                    <span id="res-escudo-slot" class="inline-shield" aria-hidden="true"></span>
+                    <div class="stack-xs">
+                        <h2 id="res-estado-titulo" class="headline-sm">PARTIDA REGISTRADA</h2>
+                        <p id="res-estado-sub" class="body-sm muted">Tu participación ya quedó guardada</p>
+                    </div>
+                </article>
+
+                <!-- Card destacada de subida de nivel / nueva insignia (10 / 25 / 50 aciertos) -->
+                <article id="res-nivel-card" class="editorial-card champion-card result-badge-card hidden">
+                    <div class="badge-circle-icon badge-circle-gold" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="12 2 15.1 8.3 22 9.3 17 14.1 18.2 21 12 17.7 5.8 21 7 14.1 2 9.3 8.9 8.3 12 2"/>
+                        </svg>
+                    </div>
+                    <div class="stack-xs">
+                        <span class="eyebrow eyebrow-coral">¡SUBISTE DE NIVEL!</span>
+                        <p id="res-nivel-texto" class="headline-sm">—</p>
+                        <p class="body-sm muted">Nueva insignia desbloqueada. La dificultad se ajusta a tu nuevo nivel.</p>
+                    </div>
+                </article>
+
+                <!-- Card de insignias obtenidas (visible en B6, oculta en B7) -->
+                <article id="res-insignia-card" class="editorial-card card-low result-badge-card hidden">
+                    <div class="badge-circle-icon badge-circle-coral" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/>
+                            <polyline points="9 12 11.2 14.2 15.5 9.8"/>
+                        </svg>
+                    </div>
+                    <div class="stack-xs">
+                        <span class="body-sm muted">Insignias obtenidas en esta partida</span>
+                        <p id="res-insignias-texto" class="headline-sm">—</p>
+                    </div>
+                </article>
+            </section>
+
+            <footer class="result-actions stack-md">
+                <button id="btn-res-ranking" class="btn btn-coral btn-full" type="button">Ver ranking</button>
+                <button id="btn-res-inicio" class="link-btn" type="button">Volver al inicio</button>
+            </footer>
+        </main>
+
+        <!-- ===================== VISTA E8: RESULTADO NO CONFIRMADO (SIN BOTTOM NAV) ===================== -->
+        <main id="vista-resultado-pendiente" class="screen screen-auth hidden">
+            <article class="editorial-card state-feedback-card stack-md">
+                <div class="state-icon-circle state-icon-warn" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>
+                        <line x1="12" y1="9" x2="12" y2="13"/>
+                        <circle cx="12" cy="17" r="0.8" fill="currentColor"/>
+                    </svg>
+                </div>
+                <div class="stack-xs">
+                    <p class="eyebrow eyebrow-coral">CONEXIÓN INTERRUMPIDA</p>
+                    <h1 class="headline-lg">NO PUDIMOS CONFIRMAR TU RESULTADO</h1>
+                    <p class="body-md muted">Se cortó la conexión justo al enviar tu última respuesta. Podemos verificar ahora si tu resultado quedó guardado en el servidor.</p>
+                </div>
+
+                <div id="e8-mensaje" class="alert-box hidden" role="status"></div>
+
+                <div class="stack-sm btn-full">
+                    <button id="btn-e8-verificar" class="btn btn-primary btn-full" type="button">Verificar resultado</button>
+                    <button id="btn-e8-inicio" class="link-btn link-muted" type="button">Volver al inicio</button>
+                </div>
+            </article>
+        </main>
+
+        <!-- ===================== VISTA D2: EDITAR PERFIL (SIN BOTTOM NAV) ===================== -->
+        <main id="vista-editar-perfil" class="screen screen-subview hidden">
+            <header class="auth-top-header">
+                <button id="btn-editar-volver" class="icon-circle-btn" type="button" aria-label="Volver a Mi Perfil">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="19" y1="12" x2="5" y2="12"/>
+                        <polyline points="12 19 5 12 12 5"/>
+                    </svg>
+                </button>
+                <h1 class="headline-md">EDITAR PERFIL</h1>
+                <span class="spacer-44" aria-hidden="true"></span>
+            </header>
+
+            <section class="editar-avatar-hero">
+                <div id="editar-avatar-preview" class="avatar-circle avatar-xl" aria-hidden="true"></div>
+                <p class="body-sm muted">Elegí un avatar para tu perfil</p>
+            </section>
+
+            <section class="editorial-card stack-md">
+                <div class="stack-xs">
+                    <span class="label-md">Avatar</span>
+                    <div id="editar-avatar-grid" class="avatar-picker-grid" role="radiogroup" aria-label="Selector de avatar"></div>
+                </div>
+
+                <form id="form-editar-perfil" class="stack-md" novalidate autocomplete="off">
+                    <div class="field">
+                        <label for="editar-nombre">Nombre visible</label>
+                        <input id="editar-nombre" class="input-editorial" type="text" maxlength="40" placeholder="Ej. Nico">
+                        <span class="helper-text">Entre 2 y 40 caracteres. Si lo dejás vacío se muestra tu usuario.</span>
+                        <span id="editar-nombre-err" class="field-error hidden" role="alert"></span>
+                    </div>
+
+                    <div class="field">
+                        <label for="editar-username">Usuario de acceso</label>
+                        <input id="editar-username" class="input-editorial input-readonly" type="text" disabled>
+                    </div>
+
+                    <div class="field">
+                        <span>Tu barrio</span>
+                        <div class="readonly-barrio-box">
+                            <div class="perfil-barrio-row">
+                                <span id="editar-barrio-escudo" class="inline-shield" aria-hidden="true"></span>
+                                <span id="editar-barrio-nombre" class="title-md">—</span>
+                            </div>
+                            <span class="pill pill-muted">Fijo</span>
+                        </div>
+                        <span class="helper-text">Tu barrio queda fijo para toda la Liga.</span>
+                    </div>
+
+                    <div id="editar-mensaje" class="alert-box hidden" role="alert"></div>
+
+                    <div class="stack-sm">
+                        <button id="btn-editar-guardar" class="btn btn-primary btn-full" type="submit">Guardar cambios</button>
+                        <button id="btn-editar-cancelar" class="btn btn-outline btn-full" type="button">Cancelar</button>
+                    </div>
+                </form>
+            </section>
+        </main>
+
+        <!-- ===================== VISTA D3: MIS INSIGNIAS (SIN BOTTOM NAV) ===================== -->
+        <main id="vista-insignias" class="screen screen-subview hidden">
+            <header class="auth-top-header">
+                <button id="btn-insignias-volver" class="icon-circle-btn" type="button" aria-label="Volver a Mi Perfil">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="19" y1="12" x2="5" y2="12"/>
+                        <polyline points="12 19 5 12 12 5"/>
+                    </svg>
+                </button>
+                <h1 class="headline-md">MIS INSIGNIAS</h1>
+                <span class="spacer-44" aria-hidden="true"></span>
+            </header>
+
+            <article class="editorial-card stack-sm">
+                <div class="table-header-row">
+                    <span class="eyebrow">PROGRESO POR NIVELES</span>
+                    <span id="ins-progreso-pill" class="pill pill-cream tabular">0 / 18</span>
+                </div>
+                <p id="ins-total-texto" class="title-md">0 aciertos acumulados</p>
+                <div class="progress-track">
+                    <div id="ins-progreso-barra" class="progress-fill" style="width: 0%"></div>
+                </div>
+                <p class="body-sm muted">Alcanzá 10, 25 y 50 aciertos en cada categoría para desbloquear los niveles 1, 2 y 3.</p>
+            </article>
+
+            <section id="ins-obtenidas-sec" class="stack-sm">
+                <h2 class="eyebrow">INSIGNIAS DESBLOQUEADAS</h2>
+                <div id="ins-obtenidas-lista" class="stack-sm"></div>
+                <article id="ins-obtenidas-vacio" class="editorial-card card-low hidden">
+                    <p class="body-sm muted">Todavía no desbloqueaste insignias de nivel. Llegá a 10 aciertos en cualquier categoría para conseguir la primera.</p>
+                </article>
+            </section>
+
+            <section id="ins-pendientes-sec" class="stack-sm">
+                <h2 class="eyebrow">PROGRESIÓN POR CATEGORÍA</h2>
+                <div id="ins-pendientes-lista" class="stack-sm"></div>
+                <article id="ins-todas-completas" class="editorial-card card-low hidden">
+                    <p class="title-md">¡Dominaste las 6 categorías al Nivel 3!</p>
+                    <p class="body-sm muted">Seguí sumando puntos semanales para tu barrio en la Copa.</p>
+                </article>
+            </section>
+        </main>
+    </div>
+
+    <!-- ===================== MODAL CONFIRMACIÓN DE ABANDONO (B5) ===================== -->
+    <div id="modal-abandono" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-abandono-titulo">
+        <div class="editorial-card modal-card stack-md">
+            <div class="stack-xs">
+                <h2 id="modal-abandono-titulo" class="headline-md">¿QUERÉS SALIR DE LA PARTIDA?</h2>
+                <p class="body-md muted">Si salís ahora, finalizás la partida actual y vas a volver al inicio.</p>
+            </div>
+            <div class="stack-sm">
+                <button id="btn-modal-seguir" class="btn btn-primary btn-full" type="button">Seguir jugando</button>
+                <button id="btn-modal-salir" class="btn btn-outline btn-full" type="button">Salir</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/app.js"></script>
+</body>
+</html>

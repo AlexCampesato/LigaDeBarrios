@@ -23,6 +23,9 @@ public final class ConfiguracionServidor {
     public static final String ENV_SESSION_TIMEOUT_MIN = "CUESTIONARIO_SESSION_TIMEOUT_MIN";
     public static final String ENV_LOGS_DIR = "CUESTIONARIO_LOGS_DIR";
     public static final String ENV_LOGS_LEVEL = "CUESTIONARIO_LOGS_LEVEL";
+    public static final String ENV_WEB_ENABLED = "CUESTIONARIO_WEB_ENABLED";
+    public static final String ENV_WEB_HOST = "CUESTIONARIO_WEB_HOST";
+    public static final String ENV_WEB_PORT = "CUESTIONARIO_WEB_PORT";
 
     private final int puerto;
     private final int maxClientes;
@@ -37,6 +40,9 @@ public final class ConfiguracionServidor {
     private final int sessionTimeoutMinutes;
     private final String logsDir;
     private final String logsLevel;
+    private final boolean webEnabled;
+    private final String webHost;
+    private final int webPort;
     private final String origen;
 
     private ConfiguracionServidor(
@@ -53,6 +59,9 @@ public final class ConfiguracionServidor {
             int sessionTimeoutMinutes,
             String logsDir,
             String logsLevel,
+            boolean webEnabled,
+            String webHost,
+            int webPort,
             String origen) {
         this.puerto = puerto;
         this.maxClientes = maxClientes;
@@ -67,6 +76,9 @@ public final class ConfiguracionServidor {
         this.sessionTimeoutMinutes = sessionTimeoutMinutes;
         this.logsDir = logsDir;
         this.logsLevel = logsLevel;
+        this.webEnabled = webEnabled;
+        this.webHost = webHost;
+        this.webPort = webPort;
         this.origen = origen;
     }
 
@@ -123,6 +135,17 @@ public final class ConfiguracionServidor {
             throw new IllegalArgumentException("Nivel de log invalido: '" + logsLevel + "'. Use INFO, WARN o ERROR.");
         }
 
+        boolean webEnabled = leerBoolean(env, ENV_WEB_ENABLED, props, "server.web.enabled", true);
+        String webHost = obtenerValor(env, ENV_WEB_HOST, props, "server.web.host");
+        if (webHost == null || webHost.isBlank()) {
+            webHost = "0.0.0.0";
+        }
+        int webPort = leerInt(env, ENV_WEB_PORT, props, "server.web.port", 8081, 1, 65535);
+        if (webEnabled && webPort == puerto) {
+            throw new IllegalArgumentException(
+                    "server.web.port no puede coincidir con server.port (" + puerto + ").");
+        }
+
         String origen = (origenArchivo != null) ? origenArchivo : "defaults / variables de entorno";
 
         return new ConfiguracionServidor(
@@ -139,6 +162,9 @@ public final class ConfiguracionServidor {
                 sessionTimeoutMin,
                 logsDir.trim(),
                 logsLevel,
+                webEnabled,
+                webHost.trim(),
+                webPort,
                 origen);
     }
 
@@ -260,6 +286,18 @@ public final class ConfiguracionServidor {
         return logsLevel;
     }
 
+    public boolean isWebEnabled() {
+        return webEnabled;
+    }
+
+    public String getWebHost() {
+        return webHost;
+    }
+
+    public int getWebPort() {
+        return webPort;
+    }
+
     public String getOrigen() {
         return origen;
     }
@@ -279,6 +317,9 @@ public final class ConfiguracionServidor {
                 + ", sessionTimeoutMinutes=" + sessionTimeoutMinutes
                 + ", logsDir='" + logsDir + '\''
                 + ", logsLevel='" + logsLevel + '\''
+                + ", webEnabled=" + webEnabled
+                + ", webHost='" + webHost + '\''
+                + ", webPort=" + webPort
                 + ", origen='" + origen + '\'' + '}';
     }
 }

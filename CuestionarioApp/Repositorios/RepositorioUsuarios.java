@@ -10,4 +10,8 @@ public interface RepositorioUsuarios {
     Usuario buscarPorUsername(String username);
 
     boolean existeUsername(String username);
+
+    void asignarBarrio(int usuarioId, int barrioId);
+
+    void actualizarPerfil(int usuarioId, String nombreVisible, String avatar);
 }

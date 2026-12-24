@@ -1,5 +1,6 @@
 package Contenedores;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -26,6 +27,25 @@ public class ContenedorHistorial implements RepositorioHistorial {
             partidas.add(partidaNueva);
         } finally {
             lock.writeLock().unlock();
+        }
+    }
+
+    public List<Partida> listarEntre(Instant desdeInclusive, Instant hastaExclusivo) {
+        if (desdeInclusive == null || hastaExclusivo == null) {
+            throw new IllegalArgumentException("Las fechas de inicio y fin no pueden ser null.");
+        }
+        lock.readLock().lock();
+        try {
+            List<Partida> resultado = new ArrayList<>();
+            for (Partida p : partidas) {
+                Instant fecha = p.getJugadaEn();
+                if (!fecha.isBefore(desdeInclusive) && fecha.isBefore(hastaExclusivo)) {
+                    resultado.add(p);
+                }
+            }
+            return resultado;
+        } finally {
+            lock.readLock().unlock();
         }
     }
 

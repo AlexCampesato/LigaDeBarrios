@@ -35,13 +35,14 @@ public class ControladorPreguntas extends Controlador {
                 String correcta = validarOpcion(mensajee, "correcta");
                 String[] incorrectas = validarIncorrectas(mensajee);
                 String categoria = validarCategoria(mensajee);
-                boolean dificultad = parsearDificultad(mensajee.getParametro("dificultad"));
+                int dificultad = parsearDificultad(mensajee.getParametro("dificultad"));
                 String creadaPor = admin.getUsername();
 
                 Pregunta creada = contenedor.agregarPregunta(
                         enunciado, correcta, creadaPor, incorrectas, categoria, dificultad);
                 AppLogger.info("ControladorPreguntas.alta", creadaPor, contexto.getIpCliente(),
-                        "Pregunta #" + creada.getId() + " creada (categoria=" + creada.getCategoria() + ")");
+                        "Pregunta #" + creada.getId() + " creada (categoria=" + creada.getCategoria()
+                                + ", dif=" + creada.getDificultad() + ")");
                 return "Pregunta #" + creada.getId() + " creada por " + creadaPor;
             }
             case "editar": {
@@ -53,12 +54,13 @@ public class ControladorPreguntas extends Controlador {
                 String correcta = validarOpcion(mensajee, "correcta");
                 String[] incorrectas = validarIncorrectas(mensajee);
                 String categoria = validarCategoria(mensajee);
-                boolean dificultad = parsearDificultad(mensajee.getParametro("dificultad"));
+                int dificultad = parsearDificultad(mensajee.getParametro("dificultad"));
 
                 Pregunta editada = contenedor.editarPregunta(
                         id, enunciado, correcta, incorrectas, categoria, dificultad);
                 AppLogger.info("ControladorPreguntas.editar", admin.getUsername(), contexto.getIpCliente(),
-                        "Pregunta #" + editada.getId() + " actualizada (categoria=" + editada.getCategoria() + ")");
+                        "Pregunta #" + editada.getId() + " actualizada (categoria=" + editada.getCategoria()
+                                + ", dif=" + editada.getDificultad() + ")");
                 return "Pregunta #" + editada.getId() + " actualizada por " + admin.getUsername();
             }
             case "borrar":
@@ -120,17 +122,20 @@ public class ControladorPreguntas extends Controlador {
                 .obtenerValor();
     }
 
-    private boolean parsearDificultad(String valor) {
+    private int parsearDificultad(String valor) {
         if (valor == null || valor.trim().isEmpty()) {
-            return false;
+            return Pregunta.DIFICULTAD_DEFECTO;
         }
         String limpio = valor.trim().toLowerCase(Locale.ROOT);
-        if ("true".equals(limpio)) {
-            return true;
+        if ("false".equals(limpio) || "1".equals(limpio)) {
+            return 1;
         }
-        if ("false".equals(limpio)) {
-            return false;
+        if ("2".equals(limpio)) {
+            return 2;
         }
-        throw new ValidadorException("El parametro 'dificultad' debe ser 'true' o 'false'.");
+        if ("true".equals(limpio) || "3".equals(limpio)) {
+            return 3;
+        }
+        throw new ValidadorException("El parametro 'dificultad' debe ser '1', '2', '3', 'true' o 'false'.");
     }
 }

@@ -21,8 +21,16 @@ public class ContenedorPreguntas implements RepositorioPreguntas {
     private final ReadWriteLock lock = new ReentrantReadWriteLock();
     private int siguienteId = 1;
 
+    @Override
     public Pregunta agregarPregunta(String enunciado, String respuestaCorrecta, String creadaPor,
                                     String[] respuestasIncorrectas, String categoria, boolean dificultad) {
+        return agregarPregunta(enunciado, respuestaCorrecta, creadaPor, respuestasIncorrectas,
+                categoria, dificultad ? Pregunta.DIFICULTAD_MAX : Pregunta.DIFICULTAD_DEFECTO);
+    }
+
+    @Override
+    public Pregunta agregarPregunta(String enunciado, String respuestaCorrecta, String creadaPor,
+                                    String[] respuestasIncorrectas, String categoria, int dificultad) {
         lock.writeLock().lock();
         try {
             Pregunta nueva = new Pregunta(siguienteId, enunciado, respuestaCorrecta, creadaPor,
@@ -38,6 +46,13 @@ public class ContenedorPreguntas implements RepositorioPreguntas {
     @Override
     public Pregunta editarPregunta(int id, String enunciado, String respuestaCorrecta,
                                    String[] respuestasIncorrectas, String categoria, boolean dificultad) {
+        return editarPregunta(id, enunciado, respuestaCorrecta, respuestasIncorrectas,
+                categoria, dificultad ? Pregunta.DIFICULTAD_MAX : Pregunta.DIFICULTAD_DEFECTO);
+    }
+
+    @Override
+    public Pregunta editarPregunta(int id, String enunciado, String respuestaCorrecta,
+                                   String[] respuestasIncorrectas, String categoria, int dificultad) {
         lock.writeLock().lock();
         try {
             for (int i = 0; i < preguntas.size(); i++) {

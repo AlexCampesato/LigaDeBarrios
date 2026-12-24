@@ -30,6 +30,13 @@ public class SqlServerRepositorioPreguntas implements RepositorioPreguntas {
     @Override
     public Pregunta agregarPregunta(String enunciado, String respuestaCorrecta, String creadaPor,
                                     String[] respuestasIncorrectas, String categoria, boolean dificultad) {
+        return agregarPregunta(enunciado, respuestaCorrecta, creadaPor, respuestasIncorrectas,
+                categoria, dificultad ? Pregunta.DIFICULTAD_MAX : Pregunta.DIFICULTAD_DEFECTO);
+    }
+
+    @Override
+    public Pregunta agregarPregunta(String enunciado, String respuestaCorrecta, String creadaPor,
+                                    String[] respuestasIncorrectas, String categoria, int dificultad) {
         // Valida todas las reglas de dominio antes de abrir conexion a SQL Server
         Pregunta validada = new Pregunta(0, enunciado, respuestaCorrecta, creadaPor,
                 respuestasIncorrectas, categoria, dificultad);
@@ -48,7 +55,7 @@ public class SqlServerRepositorioPreguntas implements RepositorioPreguntas {
             ps.setString(4, inc[1]);
             ps.setString(5, inc[2]);
             ps.setString(6, validada.getCategoria());
-            ps.setBoolean(7, validada.isDificil());
+            ps.setInt(7, validada.getDificultad());
             ps.setString(8, validada.getCreadaPor());
 
             ps.executeUpdate();
@@ -65,7 +72,7 @@ public class SqlServerRepositorioPreguntas implements RepositorioPreguntas {
                         validada.getCreadaPor(),
                         inc,
                         validada.getCategoria(),
-                        validada.isDificil(),
+                        validada.getDificultad(),
                         0,
                         0);
             }
@@ -77,6 +84,13 @@ public class SqlServerRepositorioPreguntas implements RepositorioPreguntas {
     @Override
     public Pregunta editarPregunta(int id, String enunciado, String respuestaCorrecta,
                                    String[] respuestasIncorrectas, String categoria, boolean dificultad) {
+        return editarPregunta(id, enunciado, respuestaCorrecta, respuestasIncorrectas,
+                categoria, dificultad ? Pregunta.DIFICULTAD_MAX : Pregunta.DIFICULTAD_DEFECTO);
+    }
+
+    @Override
+    public Pregunta editarPregunta(int id, String enunciado, String respuestaCorrecta,
+                                   String[] respuestasIncorrectas, String categoria, int dificultad) {
         // Valida invariantes antes de tocar SQL Server
         Pregunta validada = new Pregunta(id, enunciado, respuestaCorrecta, "Sistema",
                 respuestasIncorrectas, categoria, dificultad);
@@ -96,7 +110,7 @@ public class SqlServerRepositorioPreguntas implements RepositorioPreguntas {
             ps.setString(4, inc[1]);
             ps.setString(5, inc[2]);
             ps.setString(6, validada.getCategoria());
-            ps.setBoolean(7, validada.isDificil());
+            ps.setInt(7, validada.getDificultad());
             ps.setInt(8, id);
 
             int filas = ps.executeUpdate();
@@ -286,7 +300,47 @@ public class SqlServerRepositorioPreguntas implements RepositorioPreguntas {
         }
     }
 
+    @Override
+    public List<Pregunta> obtenerPorCategoriaYDificultad(String categoria, int dificultadObjetivo, int cantidad) {
+        if (!Pregunta.esCategoriaValida(categoria)) {
+            throw new IllegalArgumentException("Categoria invalida: " + categoria);
+        }
+        if (cantidad < 0) {
+            throw new IllegalArgumentException("La cantidad no puede ser negativa.");
+        }
+        if (cantidad == 0) {
+            return new ArrayList<>();
+        }
+        int difObj = Math.max(Pregunta.DIFICULTAD_MIN, Math.min(Pregunta.DIFICULTAD_MAX, dificultadObjetivo));
+
+        // Prioriza dificultad objetivo y hace fallback automatico a la dificultad mas cercana
+        String sql = "SELECT TOP (?) " + COLUMNAS_PREGUNTA
+                + " FROM dbo.preguntas "
+                + "WHERE LOWER(categoria) = LOWER(?) "
+                + "ORDER BY ABS(dificultad - ?) ASC, NEWID()";
+
+        List<Pregunta> resultado = new ArrayList<>();
+        try (Connection conn = conexion.abrirConexion();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setInt(1, cantidad);
+            ps.setString(2, categoria.trim().toLowerCase(Locale.ROOT));
+            ps.setInt(3, difObj);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    resultado.add(mapearPregunta(rs));
+                }
+            }
+            return resultado;
+        } catch (SQLException e) {
+            throw new RepositorioException("Error al obtener preguntas por categoria y dificultad en SQL Server.", e);
+        }
+    }
+
     private Pregunta mapearPregunta(ResultSet rs) throws SQLException {
+        int rawDif = rs.getInt("dificultad");
+        int difNormalizada = Math.max(Pregunta.DIFICULTAD_MIN, Math.min(Pregunta.DIFICULTAD_MAX, rawDif));
         return new Pregunta(
                 rs.getInt("id"),
                 rs.getString("enunciado"),
@@ -298,7 +352,7 @@ public class SqlServerRepositorioPreguntas implements RepositorioPreguntas {
                         rs.getString("inc3")
                 },
                 rs.getString("categoria"),
-                rs.getBoolean("dificultad"),
+                difNormalizada,
                 rs.getInt("aciertos"),
                 rs.getInt("fallos"));
     }

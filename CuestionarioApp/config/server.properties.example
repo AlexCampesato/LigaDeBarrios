@@ -15,6 +15,9 @@
 #   CUESTIONARIO_SESSION_TIMEOUT_MIN
 #   CUESTIONARIO_LOGS_DIR
 #   CUESTIONARIO_LOGS_LEVEL
+#   CUESTIONARIO_WEB_ENABLED
+#   CUESTIONARIO_WEB_HOST
+#   CUESTIONARIO_WEB_PORT
 # ============================================================================
 
 # Red y ThreadPool
@@ -39,3 +42,8 @@ server.session.timeoutMinutes=30
 # Observabilidad (logs estructurados rotativos)
 server.logs.dir=logs
 server.logs.level=INFO
+
+# Puente Web HTTP/JSON para navegador movil (puerto separado del TCP/TLS 8080)
+server.web.enabled=true
+server.web.host=0.0.0.0
+server.web.port=8081
