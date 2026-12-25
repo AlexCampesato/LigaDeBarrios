@@ -4,11 +4,14 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -141,6 +144,7 @@ public class ServidorWebHttp {
     }
 
     private void manejarHealth(HttpExchange exchange) throws IOException {
+        String ip = obtenerIpRemota(exchange);
         try {
             agregarHeadersSeguridad(exchange.getResponseHeaders(), true);
             if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
@@ -155,12 +159,12 @@ public class ServidorWebHttp {
             }
 
             Contexto ctx = new Contexto();
-            ctx.setIpCliente(obtenerIpRemota(exchange));
+            ctx.setIpCliente(ip);
             String resultado = ctrlSistema.ProcesarMensaje(new Mensaje("sistema", "health", Map.of()), ctx);
             boolean up = resultado != null && resultado.contains("estado=UP");
             enviarJson(exchange, up ? 200 : 503, Respuesta.ok("sistema", "health", resultado));
         } catch (Exception e) {
-            AppLogger.error("ServidorWebHttp.health", "-", obtenerIpRemota(exchange), "Error en /api/health", e);
+            AppLogger.error("ServidorWebHttp.health", "-", ip, "Error en /api/health", e);
             enviarJson(exchange, 500, Respuesta.error("ERROR_INTERNO", "Error interno al consultar estado."));
         } finally {
             exchange.close();
@@ -441,11 +445,209 @@ public class ServidorWebHttp {
     }
 
     private String obtenerIpRemota(HttpExchange exchange) {
-        InetSocketAddress remote = exchange.getRemoteAddress();
-        if (remote == null || remote.getAddress() == null) {
+        if (exchange == null) {
             return "desconocida";
         }
-        return remote.getAddress().getHostAddress();
+        return resolverIpCliente(exchange.getRemoteAddress(), exchange.getRequestHeaders());
+    }
+
+    /**
+     * Resuelve la IP real del cliente HTTP:
+     * - Si la conexion TCP entra desde loopback (ej. Cloudflare Quick Tunnel local en 127.0.0.1 o ::1),
+     *   prioriza CF-Connecting-IP (si es una IP valida) y luego la primera IP valida de X-Forwarded-For.
+     * - Si la conexion NO entra desde loopback (ej. trafico directo por WiFi/LAN), ignora esos headers
+     *   para evitar falsificacion de IP (spoofing) en rate limiting y logs.
+     */
+    public static String resolverIpCliente(InetSocketAddress remoteAddress, Headers requestHeaders) {
+        if (remoteAddress == null || remoteAddress.getAddress() == null) {
+            return "desconocida";
+        }
+        return resolverIpCliente(remoteAddress.getAddress().getHostAddress(), requestHeaders);
+    }
+
+    public static String resolverIpCliente(String ipRemota, Headers requestHeaders) {
+        if (ipRemota == null || ipRemota.isBlank()) {
+            return "desconocida";
+        }
+        String ipRemotaLimpia = ipRemota.trim();
+        if (!esIpLoopback(ipRemotaLimpia) || requestHeaders == null) {
+            return ipRemotaLimpia;
+        }
+
+        String cfConnectingIp = normalizarIpValida(requestHeaders.getFirst("CF-Connecting-IP"));
+        if (cfConnectingIp != null) {
+            return cfConnectingIp;
+        }
+
+        List<String> xffValores = requestHeaders.get("X-Forwarded-For");
+        if (xffValores != null) {
+            for (String headerValor : xffValores) {
+                if (headerValor == null || headerValor.isBlank()) {
+                    continue;
+                }
+                String[] candidatos = headerValor.split(",");
+                for (String candidato : candidatos) {
+                    String ipValida = normalizarIpValida(candidato);
+                    if (ipValida != null) {
+                        return ipValida;
+                    }
+                }
+            }
+        }
+
+        return ipRemotaLimpia;
+    }
+
+    public static boolean esIpLoopback(String ip) {
+        if (ip == null || ip.isBlank()) {
+            return false;
+        }
+        String limpia = ip.trim();
+        int idxZona = limpia.indexOf('%');
+        if (idxZona > 0) {
+            limpia = limpia.substring(0, idxZona);
+        }
+        if ("127.0.0.1".equals(limpia)
+                || "::1".equals(limpia)
+                || "0:0:0:0:0:0:0:1".equals(limpia)) {
+            return true;
+        }
+        String normalizada = normalizarIpValida(limpia);
+        if (normalizada == null) {
+            return false;
+        }
+        try {
+            return InetAddress.getByName(normalizada).isLoopbackAddress();
+        } catch (UnknownHostException e) {
+            return false;
+        }
+    }
+
+    public static String normalizarIpValida(String valor) {
+        if (valor == null) {
+            return null;
+        }
+        String limpia = valor.trim();
+        if (limpia.isEmpty() || limpia.length() > 45) {
+            return null;
+        }
+        if (esIpv4Valida(limpia)) {
+            return limpia;
+        }
+        if (esIpv6Valida(limpia)) {
+            return limpia.toLowerCase(Locale.ROOT);
+        }
+        return null;
+    }
+
+    private static boolean esIpv4Valida(String s) {
+        int len = s.length();
+        if (len < 7 || len > 15) {
+            return false;
+        }
+        int octetos = 0;
+        int inicio = 0;
+        for (int i = 0; i <= len; i++) {
+            if (i == len || s.charAt(i) == '.') {
+                int segLen = i - inicio;
+                if (segLen < 1 || segLen > 3) {
+                    return false;
+                }
+                if (segLen > 1 && s.charAt(inicio) == '0') {
+                    return false;
+                }
+                int valor = 0;
+                for (int j = inicio; j < i; j++) {
+                    char c = s.charAt(j);
+                    if (c < '0' || c > '9') {
+                        return false;
+                    }
+                    valor = valor * 10 + (c - '0');
+                }
+                if (valor > 255) {
+                    return false;
+                }
+                octetos++;
+                inicio = i + 1;
+            }
+        }
+        return octetos == 4;
+    }
+
+    private static boolean esIpv6Valida(String s) {
+        int len = s.length();
+        if (len < 2 || len > 45 || s.indexOf(':') < 0) {
+            return false;
+        }
+        for (int i = 0; i < len; i++) {
+            char c = s.charAt(i);
+            boolean hex = (c >= '0' && c <= '9')
+                    || (c >= 'a' && c <= 'f')
+                    || (c >= 'A' && c <= 'F');
+            if (!hex && c != ':' && c != '.') {
+                return false;
+            }
+        }
+        if (s.contains(":::")) {
+            return false;
+        }
+        if ((s.charAt(0) == ':' && !s.startsWith("::"))
+                || (s.charAt(len - 1) == ':' && !s.endsWith("::"))) {
+            return false;
+        }
+
+        String hexSolo = s;
+        if (s.indexOf('.') >= 0) {
+            int ultimoColon = s.lastIndexOf(':');
+            if (ultimoColon < 0) {
+                return false;
+            }
+            String parteIpv4 = s.substring(ultimoColon + 1);
+            if (!esIpv4Valida(parteIpv4)) {
+                return false;
+            }
+            hexSolo = s.substring(0, ultimoColon + 1) + "0:0";
+        }
+
+        int primeraCompresion = hexSolo.indexOf("::");
+        if (primeraCompresion >= 0) {
+            if (hexSolo.indexOf("::", primeraCompresion + 2) >= 0) {
+                return false;
+            }
+            String izquierda = hexSolo.substring(0, primeraCompresion);
+            String derecha = hexSolo.substring(primeraCompresion + 2);
+            int gruposIzq = contarGruposHexIpv6(izquierda);
+            int gruposDer = contarGruposHexIpv6(derecha);
+            if (gruposIzq < 0 || gruposDer < 0) {
+                return false;
+            }
+            return (gruposIzq + gruposDer) <= 7;
+        }
+
+        return contarGruposHexIpv6(hexSolo) == 8;
+    }
+
+    private static int contarGruposHexIpv6(String parte) {
+        if (parte.isEmpty()) {
+            return 0;
+        }
+        String[] grupos = parte.split(":", -1);
+        for (String grupo : grupos) {
+            int gLen = grupo.length();
+            if (gLen < 1 || gLen > 4) {
+                return -1;
+            }
+            for (int i = 0; i < gLen; i++) {
+                char c = grupo.charAt(i);
+                boolean hex = (c >= '0' && c <= '9')
+                        || (c >= 'a' && c <= 'f')
+                        || (c >= 'A' && c <= 'F');
+                if (!hex) {
+                    return -1;
+                }
+            }
+        }
+        return grupos.length;
     }
 
     public static Path resolverDirectorioWebPorDefecto() {
